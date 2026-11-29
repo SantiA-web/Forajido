@@ -21,6 +21,7 @@
  * o cosas ya hechas")*.
  */
 import { CONFIG } from '../data/config.js';
+import { dibujoCarreta } from '../entities/estiloNuevo/carreta.js';
 import { dibujarMira as dibujarMiraNueva } from '../entities/estiloNuevo/mira.js';
 import { CAMPO } from '../data/campo.js';
 import { REGION } from '../data/region.js';
@@ -44,7 +45,10 @@ import { dibujarPersona, faseDeAndar } from '../entities/figura.js';
 import { dibujarFogonazo } from '../entities/bullet.js';
 import { crearPolvo } from '../world/polvoDeCascos.js';
 import { dibujarSueloAbierto } from '../world/estiloNuevo/suelo.js';
-import { dibujarObstaculoNuevo, piedraEn } from '../world/estiloNuevo/obstaculos.js';
+import { dibujarObstaculoNuevo, piedraEn, COBERTURA, huellaDe } from '../world/estiloNuevo/obstaculos.js';
+import { pintarTapando, pintarBarril, pintarCajon } from '../world/caidas.js';
+import { crearDinamitaCampo } from '../world/dinamitaCampo.js';
+import { crearRestos, pintarCarretaRota } from '../world/restosCampo.js';
 import { ACHATA } from '../world/destinos.js';
 import { armarVias, dibujarVias, crearPintor } from '../world/campoVias.js';
 import { armarRelieve } from '../world/campoRelieve.js';
@@ -52,6 +56,7 @@ import { crearSenales } from '../world/senales.js';
 import { crearFauna } from '../world/fauna.js';
 import { crearCarretas } from '../world/carretas.js';
 import { crearAsaltoCarreta } from '../world/asaltoCarreta.js';
+import { crearAcampados } from '../world/acampados.js';
 import { columnaDe, columnaMontado } from '../world/cuerpos.js';
 import { PLANO } from '../data/plano.js';
 import { HUIDA } from '../data/huida.js';
@@ -59,7 +64,7 @@ import { HUIDA } from '../data/huida.js';
 const PROF = ACHATA;
 /** Las patas que levantan polvo en cada zancada (las mismas que la huida). */
 const PISADAS = [[GOLPES.traseraAlla, -8], [GOLPES.traseraAca, -6], [GOLPES.delanteraAca, 6]];
-const TIPOS_OBSTACULO = ['roca', 'arbusto', 'cactus', 'monticulo'];
+const TIPOS_OBSTACULO = ['roca', 'arbusto', 'cactus'];
 /** Cuánto se agranda cada pieza de los lugares (dibujadas chiquitas): a la medida del caballo y de James. */
 const ESCALA_PIEZA = { casa: 2.8, carpa: 2.6, fuego: 2, persona: 1.5, caballo: 2, cerco: 2.4 };
 
@@ -158,6 +163,8 @@ export function createCampoScene(services) {
   let tiroReciente = 0;
   /** 🌇 La espera hasta la noche: { t, salto } mientras dura (el cielo tapa el desierto). */
   let espera = null;
+  /** 🧭 El viaje rápido en curso: { t, destino, salto } mientras dura el fundido (ver `CAMPO.viaje`). */
+  let viaje = null;
   /** 🔪 Lo que estás carneando ({ presa, t, total }), y cuánto hace que no te movés (para el berrendo curioso). */
   let carneo = null, quieto = 0, quietoEn = null;
   /** 🚶 El caballo que dejaste al bajarte: { x, y, rumbo, pose, sobre, alto }, o null si vas montado. */
@@ -227,9 +234,10 @@ export function createCampoScene(services) {
     if (f) { yo.sobre = f; yo.alto = f.alto; }
     tiempoParte = 0;
     espera = null;
+    viaje = null;
     carteles = [];
     tiros = [];
-    yo.balas = arma.magazine; yo.recargando = 0; yo.apuntado = 0; yo.retroceso = 0;
+    yo.balas = arma.magazine; yo.recargando = 0; yo.fila = 0; yo.apuntado = 0; yo.retroceso = 0;
     // 🩸 Tu vida en el campo (CAMPO.carretas.guardias.james): la que te quedó la última vez; se cura en el campamento.
     yo.vida = estado.vida ?? CAMPO.carretas.guardias.james.vida; yo.invuln = 0; yo.perdigon = null; yo.caido = null;
     mapaAbierto = false;
@@ -238,15 +246,20 @@ export function createCampoScene(services) {
     polvo.limpiar();
     carneo = null; quieto = 0; quietoEn = null; caballo = null;
     asalto.reiniciar();
+    // 🧭 (Desde el poste del campamento, de viaje a un pueblo: llegas allá, con el tiempo que tardarías, desde negro.)
+    if (params.viaje && destinoLugar(params.viaje)) {
+      llegar(params.viaje, lugar('campamento'));
+      viaje = { t: CAMPO.viaje.fundido + CAMPO.viaje.negro, destino: params.viaje, salto: true };
+    }
     audio.ambiente('galope', { cutoff: 420, q: 0.6, type: 'lowpass', gain: CONFIG.ambiente.galopeVientoGain * 0.6,
       respira: { profundidad: CONFIG.ambiente.vientoProfundidad, cada: CONFIG.ambiente.vientoCada } });
 
     // Para mirar y probar desde la consola: FORAJIDO.services.campo
     services.campo = {
       get yo() { return yo; }, get animales() { return fauna.activos; }, get estado() { return estado; }, fauna, get carneo() { return carneo; },
-      LUGARES, huellas, ANCHO, ALTO, ESCALA, deX, deY, red, relieve, M, senales, carretas, asalto,
+      LUGARES, huellas, ANCHO, ALTO, ESCALA, deX, deY, red, relieve, M, senales, carretas, asalto, acampados,
       ir(id) { const l = lugar(id); if (l) { yo.x = l.x + 40; yo.y = l.y + 40; } },
-      get cerca() { return queHayCerca(); }, get lupa() { return lupa(); }, get caballo() { return caballo; }, bajarOSubir: () => bajarOSubir(), obstaculosCerca, get tiros() { return tiros; }, mouse: () => mouseEnElMundo(),
+      get cerca() { return queHayCerca(); }, get lupa() { return lupa(); }, get caballo() { return caballo; }, bajarOSubir: () => bajarOSubir(), obstaculosCerca, bajaDelante: (...a) => bajaDelante(...a), dinamita, restosRotos, explotar: (x, y) => explotar(x, y), piedraEnElTiro: (...a) => piedraEnElTiro(...a), get tiros() { return tiros; }, mouse: () => mouseEnElMundo(),
       usar() { const c = queHayCerca(); if (c) usar(c); return c && c.tipo; },
       menu, get mapa() { return mapaAbierto; }, set mapa(v) { mapaAbierto = v; },
       tirarA(a) { a.vivo = false; a.vx = a.vy = 0; },
@@ -255,6 +268,8 @@ export function createCampoScene(services) {
 
   function exit() {
     audio.quitarAmbiente('galope');
+    dinamita.reiniciar();
+    restosRotos.reiniciar();
     { const lienzo = renderer && (renderer.canvas || renderer.ctx.canvas); if (lienzo) lienzo.style.cursor = ''; }
     asalto.terminar();
     if (yo && yo.caido) { estado.x = estado.y = null; estado.vida = CAMPO.carretas.guardias.james.vida; return; }
@@ -265,7 +280,8 @@ export function createCampoScene(services) {
   const verdorDelSuelo = (x, y) => relieve.verdor(x, y, CAMPO.suelo);
 
   /** 📡 Las señales de lejos: el humo, los remolinos y los buitres (world/senales.js, CAMPO.senales). */
-  const senales = crearSenales({ LUGARES, deX, deY, verdor: verdorDelSuelo, animales: () => fauna.paraBuitres(), PROF, S: CAMPO.senales });
+  const senales = crearSenales({ LUGARES, deX, deY, verdor: verdorDelSuelo, animales: () => fauna.paraBuitres(), PROF, S: CAMPO.senales,
+    extra: () => (CAMPO.acampados.activa ? acampados.fogatas() : []) });
 
   /** 🦌 Los animales (world/fauna.js, CAMPO.caza). Las velocidades, en galopes del Criollo. */
   const fauna = crearFauna({ relieve, deX, deY, PROF, C: CAMPO.caza, galope: HORSES.criollo.sprintSpeed, ANCHO, ALTO, partida: () => guardado() });
@@ -274,13 +290,43 @@ export function createCampoScene(services) {
   /** 🔫 Asaltarlas (world/asaltoCarreta.js, CAMPO.carretas.asalto). */
   const asalto = crearAsaltoCarreta({ carretas, C: CAMPO.carretas, PROF, g: () => gameState, decir: (t, v) => decir(t, v), menu, TC, audio, subirFama,
     james: () => dondeEstaJames(), herirJames: (p, perdigon) => herirJames(p, perdigon), galope: HORSES.criollo.sprintSpeed,
-    piedra: (x0, y0, x1, y1, b) => piedraEnElTiro(x0, y0, x1, y1, b),
+    piedra: (x0, y0, x1, y1, b) => piedraEnElTiro(x0, y0, x1, y1, b), pierde: CAMPO.dinamita.pierde,
+    // (🛡️ La cobertura baja delante de alguien: ver bajaDelante.)
+    baja: (sx, sy, col) => bajaDelante(sx, sy, col),
     // (🪨 Las piedras de un rectángulo: el escopetero se cubre detrás de ellas.)
     rocas: (x0, y0, x1, y1) => obstaculosCerca(x0, y0, x1, y1).filter((ob) => ob.tipo === 'roca' && !ob.golpeado),
     // (Adónde escapa campo traviesa una diligencia: los pueblos.)
     pueblos: () => pueblos,
-    // (Dónde puede estar el caballo de un guardia: sin piedra, mata ni carreta, y en el llano —no sube a las mesetas—.)
-    libre: (x, y) => { if (chocaCon(x, y)) return false; const p = relieve.moverse(null, x, y, (a, b) => red.cerca(a, b, 70)); return p.ok && !p.sobre; } });
+    // (Dónde puede estar el caballo de un guardia: sin piedra, mata ni carreta, y en el llano —no sube a las mesetas—.
+    // 🔁 `aPie`: los escopeteros a pie se meten en las matas, como James —Santi: lo mismo para todos—.)
+    libre: (x, y, aPie = false) => { if (chocaCon(x, y, aPie)) return false; const p = relieve.moverse(null, x, y, (a, b) => red.cerca(a, b, 70)); return p.ok && !p.sobre; } });
+
+  /** 🧨 La dinamita (world/dinamitaCampo.js, CAMPO.dinamita): el daño lo reparte `explotar`. */
+  /** 🧨 Los pedazos de lo que rompe la dinamita (world/restosCampo.js). */
+  const restosRotos = crearRestos({ D: CAMPO.dinamita.restos });
+  const dinamita = crearDinamitaCampo({ D: CAMPO.dinamita, PROF, audio, normalEnElCamino: (...a) => normalEnElCamino(...a), explotar: (x, y) => explotar(x, y) });
+
+  /** ⛺ Los campamentos de paso (world/acampados.js, CAMPO.acampados): los buscadores de oro, por ahora. */
+  const acampados = crearAcampados({ C: CAMPO.acampados, matar: CAMPO.carretas.asalto.cuentas.matar, K: CAMPO.carretas.guardias.columna,
+    M: carretas.POR_METRO, PROF, deX, deY, g: () => gameState, estado: () => estado, yo: () => yo, decir: (t, v) => decir(t, v), menu, TC, audio,
+    subirFama, darAgua: () => { estado.aguante = 1; yo.reventado = false; },
+    // (Por dónde pueden escapar: sin piedra, en el llano y dentro de la región. 🔁 Van a pie: a las matas se meten, como
+    // James.)
+    libre: (x, y) => { if (x < 0 || y < 0 || x > ANCHO || y > ALTO || chocaCon(x, y, true)) return false; const p = relieve.moverse(null, x, y, (a, b) => red.cerca(a, b, 70)); return p.ok && !p.sobre; },
+    // (🔫 Para los que pelean: tiran con las balas de los escopeteros y se cubren detrás de piedras y carpas.)
+    james: () => dondeEstaJames(), soltar: (...a) => asalto.escopeteros.soltar(...a), alcanceDe: (arma) => asalto.escopeteros.alcanceDe(arma),
+    rocas: (x0, y0, x1, y1) => obstaculosCerca(x0, y0, x1, y1).filter((ob) => ob.tipo === 'roca' && !ob.golpeado),
+    puedenTirar: () => CAMPO.carretas.activa && CAMPO.carretas.guardias.activa,
+    // (🛞 Arreglarles la rueda a los colonos: pasa el tiempo con el cielo, como esperar.)
+    pasarParte: (texto, luego, partes = 1) => {
+      const t = gameState.tiempo || { dia: 0, parte: 0 };
+      espera = { t: 0, salto: false, hacia: (t.parte + partes) % 4 >= 2 ? 'noche' : 'dia', partes, texto, luego };
+      audio.play('cover');
+    },
+    // (🔁 Juez: lo mismo que bloquea esperar —un asalto, una carreta defendiéndose, carnear— y no con una pelea.)
+    puedePasarParte: () => !espera && !carneo && !dinamita.encendida && !dinamita.vuelan.length && !dinamita.enElSuelo.length && !(CAMPO.carretas.activa && (asalto.ahora || Object.keys(asalto.defensas).length))
+      && !(acampados && acampados.peleando()),
+    tapa: (J, x, y) => !!piedraEnElTiro(J.x, J.pecho, x, y, { alto: !J.aPie, sx: J.x, sy: J.pecho, largo: Math.hypot(x - J.x, y - J.pecho) }) });
 
   /**
    * 🛞 Dónde puede estar una carreta (para el rodeo y para la que escapa campo traviesa): sin piedra ni mata, en el
@@ -346,15 +392,40 @@ export function createCampoScene(services) {
     for (let i = 0; i < n; i++) {
       const x = (cx + hash(cx, cy, i * 2 + 1)) * O.celda, y = (cy + hash(cx, cy, i * 2 + 2)) * O.celda;
       if (LUGARES.some((l) => Math.hypot(l.x - x, (l.y - y) / PROF) < O.lejosDeLugares)) continue;
+      // (🔁 Tampoco donde para un campamento de paso: salía un algarrobo encima de la carreta de los colonos.)
+      if (paradasDeCampamentos().some((l) => Math.hypot(l.x - x, (l.y - y) / PROF) < O.lejosDeCampamentos)) continue;
       if (red.cerca(x, y, O.lejosDeVias)) continue;
       if (relieve.cercaDeForma(x, y, O.lejosDeRelieve) || relieve.enAguaOCamino(x, y, 30)) continue;
       // 🌵 En la arena lisa, pocas (una piedra o un cactus solo se lee mejor); en lo tupido, todas.
       const P = CAMPO.suelo.piedras;
       if (hash(cx, cy, i + 70) > P + (1 - P) * Math.min(1, verdorDelSuelo(x, y))) continue;
-      lista.push({ x, y, tipo: TIPOS_OBSTACULO[Math.floor(hash(cx, cy, i + 40) * TIPOS_OBSTACULO.length)], golpeado: false });
+      // 🛡️ (Cada tipo según su peso; el algarrobo, más donde hay verde. El mojón, solo en su celda.)
+      const tipo = tipoDeObstaculo(hash(cx, cy, i + 40), verdorDelSuelo(x, y));
+      // (🔁 El mojón es grande —tres piedras—: lejos del agua, los caminos, las vías y las mesetas, con su ancho de más.)
+      if (tipo === 'mojon') {
+        // (Tampoco en el lecho de un arroyo seco: se mira el medio y cuatro puntos alrededor, a su ancho.)
+        const enLecho = [[0, 0], [-70, 0], [70, 0], [0, -40], [0, 40]].some(([dx, dy]) => { const s = relieve.sueloEn(x + dx, y + dy); return s && (s.arroyo || s.agua || s.camino); });
+        if (lista.length || enLecho || relieve.enAguaOCamino(x, y, 110) || red.cerca(x, y, O.lejosDeVias + 90) || relieve.cercaDeForma(x, y, O.lejosDeRelieve + 60)) continue;
+        lista.push({ x, y, tipo, golpeado: false }); break;
+      }
+      lista.push({ x, y, tipo, golpeado: false });
     }
     celdas.set(clave, lista);
     return lista;
+  }
+  let paradasFijas = null;
+  /** Dónde paran los campamentos de paso (todas las paradas de la agenda, cualquier día). */
+  function paradasDeCampamentos() {
+    if (!paradasFijas) paradasFijas = CAMPO.acampados.grupos.flatMap((gr) => gr.agenda.filter((p) => p.en).map((p) => ({ x: deX(p.en[0]), y: deY(p.en[1]) })));
+    return paradasFijas;
+  }
+  function tipoDeObstaculo(h, verdor) {
+    const O = CAMPO.obstaculos, pesos = { ...O.pesos };
+    if (verdor > 0.8) pesos.algarrobo *= O.algarroboAgua;
+    const total = Object.values(pesos).reduce((s, p) => s + p, 0);
+    let v = h * total;
+    for (const [t, p] of Object.entries(pesos)) { if ((v -= p) < 0) return t; }
+    return 'roca';
   }
   function obstaculosCerca(x0, y0, x1, y1) {
     const O = CAMPO.obstaculos, lista = [];
@@ -372,26 +443,146 @@ export function createCampoScene(services) {
    * Vale igual para tus balas y las de los guardias *(memoria: lo que golpea vale igual para todos)*.
    */
   function piedraEnElTiro(x0, y0, x1, y1, b) {
-    const rocas = obstaculosCerca(Math.min(x0, x1) - 14, Math.min(y0, y1) - 6, Math.max(x0, x1) + 14, Math.max(y0, y1) + 16)
-      .filter((ob) => ob.tipo === 'roca' && !ob.golpeado);
-    if (!rocas.length) return null;
+    // (🛡️ Todas las coberturas: las bajas y las normales. El mojón es grande: se busca más lejos.)
+    const rocas = obstaculosCerca(Math.min(x0, x1) - 50, Math.min(y0, y1) - 10, Math.max(x0, x1) + 50, Math.max(y0, y1) + 60)
+      .filter((ob) => COBERTURA[ob.tipo] && !ob.golpeado);
+    // ⛺ (Las carpas de los campamentos de paso también: las tuyas y las de ellos.)
+    const carpas = CAMPO.acampados.activa && acampados.carpasCerca(Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1));
+    if (!rocas.length && !carpas) return null;
     const pasos = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.5));
     for (let i = 1; i <= pasos; i++) {
       const x = x0 + ((x1 - x0) * i) / pasos, y = y0 + ((y1 - y0) * i) / pasos;
-      if (b.alto && Math.hypot(x - b.sx, y - b.sy) < CAMPO.balaEnPiedra.altoPasa * b.largo) continue;
-      for (const ob of rocas) if (piedraEn(ob, x, y)) return { x, y };
+      // (Desde arriba de un caballo pasa por encima de las bajas; las normales la paran igual.)
+      const alto = b.alto && Math.hypot(x - b.sx, y - b.sy) < CAMPO.balaEnPiedra.altoPasa * b.largo;
+      for (const ob of rocas) if (!(alto && COBERTURA[ob.tipo] === 'baja') && piedraEn(ob, x, y)) return { x, y };
+      if (alto) continue;
+      // (La bala va a la altura del pecho: a pie, `pecho`; desde arriba de un caballo, más.)
+      if (carpas && acampados.carpaEn(carpas, x, y, (b.alto ? CAMPO.acampados.pelea.pechoMontado : CAMPO.acampados.pelea.pecho) * carretas.POR_METRO)) return { x, y };
     }
     return null;
   }
+
+  /**
+   * 🛡️ LA COBERTURA BAJA DELANTE (2026-11-28, como la barra del tren): la bala viene de (sx, sy) —los pies del que tira—
+   * hacia la persona de la columna `col` (con `pies` y `postura`). Si a menos de `pegado` delante de sus pies, en el
+   * camino de la bala, hay una cobertura baja: 'entero' si está agachado y bien pegado (no le pega ninguna), 'piernas'
+   * si no (la que iba a las piernas pega en ella). Si no hay, null. Vale igual para todos.
+   */
+  function bajaDelante(sx, sy, col) {
+    if (!col || col.pies == null || col.postura === 'sentado') return null;
+    const K = CAMPO.coberturaBaja, px = col.x, py = col.pies;
+    const d = Math.hypot(px - sx, (py - sy) / PROF) || 1, ux = (px - sx) / d, uy = (py - sy) / d;
+    const bajas = obstaculosCerca(px - K.pegado - 20, py - K.pegado - 20, px + K.pegado + 20, py + K.pegado + 20)
+      .filter((ob) => COBERTURA[ob.tipo] === 'baja' && !ob.golpeado);
+    const extra = CAMPO.acampados.activa ? acampados.bajasCerca(px, py, K.pegado + 20) : [];
+    if (!bajas.length && !extra.length) return null;
+    for (let k = 2; k <= K.pegado; k += 1.5) {
+      const x = px - ux * k, y = py - uy * k;
+      const en = bajas.some((ob) => { const r = A.obstaculoRadios[ob.tipo] ?? A.obstaculoRadio, ex = (ob.x - x) / r, ey = (ob.y - y) / (r * 0.5 + 1); return ex * ex + ey * ey < 1; })
+        || extra.some((o) => { const ex = (o.x - x) / o.r, ey = (o.y - y) / (o.r * 0.5 + 1); return ex * ex + ey * ey < 1; });
+      if (en) return col.postura === 'agachado' && k <= K.pegadoEntero ? 'entero' : 'piernas';
+    }
+    return null;
+  }
+
+  /** 🧨 Si (x, y) cae en una cobertura normal (mojón, algarrobo, carpa, carreta): lo que para la dinamita tirada a pie. */
+  // (🔁 Juez: `excepto`, el id de una carreta que no cuenta —la del conductor o el escopetero sentados en ella: su
+  // propia carreta no los tapa de una explosión de afuera—.)
+  /**
+   * 👣 El óvalo con que choca un obstáculo: el de su dibujo si lo tiene medido (huellaDe: la roca, el tronco y la roca
+   * grande), si no el de su radio. `borde`: lo que se le suma al ancho para alguien que camina (medio cuerpo).
+   */
+  function ovaloDe(ob) {
+    const r = A.obstaculoRadios[ob.tipo] ?? A.obstaculoRadio, h = huellaDe(ob);
+    return h ? { cx: h.cx, rx: h.rx, r, borde: 4 } : { cx: ob.x, rx: r, r, borde: 7 };
+  }
+  function normalEn(x, y, cerca, excepto = null) {
+    for (const ob of cerca) {
+      const o = ovaloDe(ob), r = o.r, ex = (o.cx - x) / o.rx, ey = (ob.y - y) / (r * 0.5 + 1);
+      if (ex * ex + ey * ey < 1) return true;
+    }
+    if (CAMPO.acampados.activa && acampados.choca(x, y, null, true)) return true;
+    const c = CAMPO.carretas.activa ? carretas.choca(x, y, true) : null;
+    return !!c && c.id !== excepto;
+  }
+  /** Las coberturas de un rectángulo, de un tipo ('normal' o 'baja'). */
+  const coberturasEn = (x0, y0, x1, y1, tipo) => obstaculosCerca(Math.min(x0, x1) - 40, Math.min(y0, y1) - 40, Math.max(x0, x1) + 40, Math.max(y0, y1) + 40)
+    .filter((ob) => COBERTURA[ob.tipo] === tipo && !ob.golpeado);
+  /** 🧨 En qué parte (0 a 1) del camino por el suelo de (x0, y0) a (x1, y1) hay una cobertura normal, o null. */
+  function normalEnElCamino(x0, y0, x1, y1) {
+    const cerca = coberturasEn(x0, y0, x1, y1, 'normal'), largo = Math.hypot(x1 - x0, (y1 - y0) / PROF), n = Math.max(1, Math.ceil(largo / 2));
+    for (let i = 1; i <= n; i++) { const u = i / n; if (normalEn(x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, cerca)) return u; }
+    return null;
+  }
+  /**
+   * 🧨 LA EXPLOSIÓN EN (x, y) (2026-11-28): a cada uno, según lo lejos —a menos de `mata`, 100; hasta `lastima`, de
+   * `borde[0]` a `borde[1]`— salvo que lo tape algo: una cobertura normal en el medio, siempre; una baja pegada a él, si
+   * está agachado. Vale igual para todos: James, los acampados, los de las carretas y los animales.
+   */
+  function danioDeExplosion(x, y, px, py, agachado, excepto = null) {
+    const D = CAMPO.dinamita, d = Math.hypot(px - x, (py - y) / PROF);
+    if (d >= D.lastima) return 0;
+    // (🔁 Juez: la que cae encima de un mojón o de un algarrobo —tirada a caballo— no queda tapada por él: esa
+    // cobertura no está en el medio. Antes no lastimaba a nadie.)
+    const n = Math.max(1, Math.ceil(d / 2)), normales = coberturasEn(x, y, px, py, 'normal').filter((ob) => !adentro(ob, x, y));
+    // (No cuenta lo que esté justo donde cae: un cartucho al pie de una piedra igual te alcanza del otro lado si no está en el medio.)
+    for (let i = 1; i < n; i++) { const u = i / n; if (normalEn(x + (px - x) * u, y + (py - y) * u, normales, excepto)) return 0; }
+    if (agachado && bajaDelante(x, y, { x: px, pies: py, postura: 'agachado' }) === 'entero') return 0;
+    return d < D.mata ? 100 : Math.round(D.borde[0] + (D.borde[1] - D.borde[0]) * (d - D.mata) / (D.lastima - D.mata));
+  }
+  /** Si (x, y) cae dentro de la huella del obstáculo `ob`. */
+  function adentro(ob, x, y) {
+    const o = ovaloDe(ob), r = o.r, ex = (o.cx - x) / o.rx, ey = (ob.y - y) / (r * 0.5 + 1);
+    return ex * ex + ey * ey < 1;
+  }
+  function explotar(x, y) {
+    const danio = (px, py, agachado, excepto = null) => danioDeExplosion(x, y, px, py, agachado, excepto);
+    // (Tú: a pie, desde tus pies; a caballo, igual —el caballo no te tapa—.)
+    // (Primero lo que rompe —carpas, barriles, cajas, carretas: lo de la gente, no lo natural—; así lo que voló ya no
+    // tapa a nadie. Sus pedazos quedan debajo del humo y aparecen cuando se va.)
+    const D = CAMPO.dinamita;
+    if (CAMPO.acampados.activa) restosRotos.dejar(acampados.romper(x, y, D.rompe));
+    if (CAMPO.carretas.activa) asalto.romper(x, y, D.rompe);
+    const tuyo = danio(yo.x, yo.y + 7, !!(yo.aPie && yo.agachado));
+    if (tuyo > 0) { yo.invuln = 0; herirJames(tuyo, null); }
+    if (CAMPO.acampados.activa) { acampados.explosion(x, y, danio); acampados.oirTiro(x, y); }
+    if (CAMPO.carretas.activa) { asalto.explosion(x, y, danio); asalto.oirTiro(x, y); }
+    if (CAMPO.caza.activa) {
+      for (const a of fauna.activos) {
+        if (a.muerto || a.vivo === false) continue;
+        const puntos = danio(a.x, a.y, false);
+        if (puntos <= 0) continue;
+        const aguante = (CAMPO.caza.animales[a.tipo] || {}).aguante || 1;
+        fauna.herir(a, puntos >= 100 ? aguante * 10 : aguante * puntos / 100, 'cuerpo', a.x, a.y, [x, y]);
+      }
+      fauna.espantar(x, y, CAMPO.caza.espantaTiro * 2);
+    }
+    tiroReciente = 0.2;
+  }
+  /** 🧨 [Q] la enciende; con la encendida, el clic derecho la tira. */
+  function moverDinamita(dt) {
+    const D = CAMPO.dinamita, cd = gameState.campo;
+    if (!D.activa) return;
+    if (cd.dinamita == null) cd.dinamita = D.lleva;
+    if (input.wasPressed('KeyQ') && !dinamita.encendida && cd.dinamita > 0 && !carneo && !yo.caido && !menu.activo() && !mapaAbierto) {
+      if (dinamita.encender()) cd.dinamita -= 1;
+    } else if (dinamita.encendida && input.mouse.rightPressed && !yo.caido) dinamita.tirar({ x: yo.x, y: yo.y + 7 }, mouseEnElMundo(), !!yo.aPie);
+    dinamita.actualizar(dt, yo);
+    restosRotos.actualizar(dt);
+  }
+  /** El clic derecho apunta… salvo con la dinamita encendida, que la tira. */
+  const derecho = () => input.mouse.right && !dinamita.encendida;
 
   // (🌿 `aPie`: a pie, al arbusto te metés; ver arbustoEn.)
   function chocaCon(x, y, aPie = false) {
     // 🛞 (La carreta choca igual que una piedra: montado te frena el golpe; a pie, no pasás.)
     if (CAMPO.carretas.activa && carretas.choca(x, y + 7)) return { tipo: 'carreta' };
-    for (const ob of obstaculosCerca(x - 40, y - 40, x + 40, y + 40)) {
+    // ⛺ (Las carpas de los campamentos de paso, igual.)
+    if (CAMPO.acampados.activa && acampados.choca(x, y + 7, yo ? [yo.x, yo.y + 7] : null)) return { tipo: 'carpa' };
+    for (const ob of obstaculosCerca(x - 60, y - 40, x + 60, y + 40)) {
       if (aPie && ob.tipo === 'arbusto') continue;
-      const radio = A.obstaculoRadios[ob.tipo] ?? A.obstaculoRadio;
-      const dx = (ob.x - x) / (radio + 7), dy = (ob.y - (y + 7)) / (radio * 0.5 + 2);
+      const o = ovaloDe(ob), radio = o.r;
+      const dx = (o.cx - x) / (o.rx + o.borde), dy = (ob.y - (y + 7)) / (radio * 0.5 + 2);
       if (dx * dx + dy * dy < 1) return ob;
     }
     return null;
@@ -406,9 +597,11 @@ export function createCampoScene(services) {
     carteles = carteles.filter((c) => c.vida > 0);
 
     if (espera) { esperar(dt); return; }
+    if (viaje) { moverViaje(dt); return; }
     if (menu.update(input)) return;
     if (mapaAbierto) {
-      if (input.wasPressed('KeyM') || input.wasPressed('Escape')) mapaAbierto = false;
+      if (input.wasPressed('KeyM') || input.wasPressed('Escape')) { mapaAbierto = false; return; }
+      elegirEnElMapa();
       return;
     }
     if (input.wasPressed('KeyM')) { mapaAbierto = true; audio.play('cover'); return; }
@@ -417,6 +610,10 @@ export function createCampoScene(services) {
     yo.invuln = Math.max(0, yo.invuln - dt);
     // 🩸 Caído: no te mueves; a los `caido` segundos, preso.
     if (yo.caido) {
+      // (🔁 Santi: "cuando a James le explota en la mano también tiene que aparecer el humo". Caído, no se movía nada: el
+      // humo de la que lo tiró quedaba congelado en su primer instante, antes de nacer. El humo y los restos siguen.)
+      dinamita.actualizar(dt, yo);
+      restosRotos.actualizar(dt);
       if ((yo.caido.t -= dt) <= 0 && !yo.caido.ido) {
         yo.caido.ido = true;
         const carga = estado.carga;
@@ -431,8 +628,10 @@ export function createCampoScene(services) {
     moverLupa(dt);
     moverAnimales(dt);
     moverCarretas(dt);
+    if (CAMPO.acampados.activa) acampados.actualizar(dt);
     apuntar(dt);
     disparar(dt);
+    moverDinamita(dt);
     moverBalas(dt);
     pasarElTiempo(dt);
     mirarAlrededor();
@@ -442,6 +641,97 @@ export function createCampoScene(services) {
     if (input.wasPressed('KeyN') && puedeEsperar()) { espera = { t: 0, salto: false, hacia: gameState.esDeDia ? 'noche' : 'dia' }; audio.play('cover'); }
   }
 
+  // ── 🧭 El viaje rápido (CAMPO.viaje) ──
+  /** El lugar de un destino: 'campamento' o el id de un pueblo del plano. */
+  const destinoLugar = (id) => (id === 'campamento' ? lugar('campamento') : pueblos.find((p) => p.puebloId === id));
+  const nombreDestino = (id) => (id === 'campamento' ? TC.mapa.campamento : nombreDe(id));
+  /** Dónde estás: 'campamento', el id del pueblo, o null (en el medio de la nada). */
+  function dondeEstoy() {
+    for (const l of LUGARES) {
+      if (l.id !== 'pueblo' && l.id !== 'campamento') continue;
+      if (Math.hypot(l.x - yo.x, (l.y - yo.y) / PROF) < (CAMPO.radios[l.id] || 200)) return l.id === 'campamento' ? 'campamento' : l.puebloId;
+    }
+    return null;
+  }
+  /** Adónde puedes ir desde donde estás *(Santi: "desde el campamento base hacia cualquier pueblo. Desde los pueblos podés
+   * volver al campamento o ir a otros pueblos. Si estás en el medio de la nada solo podés ir a tu campamento")*. */
+  function destinosDeViaje() {
+    const aqui = dondeEstoy(), P = pueblos.map((p) => p.puebloId);
+    if (aqui === 'campamento') return P;
+    if (aqui) return ['campamento', ...P.filter((p) => p !== aqui)];
+    return ['campamento'];
+  }
+  /** Por qué no puedes viajar ahora (el texto), o null si puedes. */
+  function porQueNoViajar() {
+    if (yo.caido || carneo) return TC.viaje.ocupado;
+    // (🧨 Con la mecha prendida o una por explotar, no.)
+    if (dinamita.encendida || dinamita.vuelan.length || dinamita.enElSuelo.length) return TC.viaje.ocupado;
+    if (yo.aPie) return TC.viaje.aPie;
+    if (CAMPO.carretas.activa && (asalto.ahora || Object.keys(asalto.defensas).length)) return TC.viaje.asalto;
+    // (🔁 Juez: con acampados tirándote, tampoco.)
+    if (CAMPO.acampados.activa && acampados.peleando()) return TC.viaje.asalto;
+    return null;
+  }
+  /** Si (x, y) sirve para pararse con el caballo: ni piedra, ni mata, ni carreta, ni arriba de una meseta. */
+  function libreParaLlegar(x, y) {
+    if (chocaCon(x, y)) return false;
+    const p = relieve.moverse(null, x, y, (a, b) => red.cerca(a, b, 70));
+    return p.ok && !p.sobre;
+  }
+  /** Te pone a la entrada de `id`, del lado de `desde`, montado y quieto; y pasa lo que tardarías galopando. */
+  function llegar(id, desde) {
+    const l = destinoLugar(id), V = CAMPO.viaje, radio = (CAMPO.radios[l.id] || 200) * V.llega;
+    const a0 = Math.atan2((desde.y - l.y) / PROF, desde.x - l.x);
+    let p = null;
+    for (const d of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6, 2.2, -2.2, Math.PI]) {
+      const q = { x: l.x + Math.cos(a0 + d) * radio, y: l.y + Math.sin(a0 + d) * radio * PROF };
+      if (q.x > 0 && q.y > 0 && q.x < ANCHO && q.y < ALTO && libreParaLlegar(q.x, q.y)) { p = q; break; }
+    }
+    if (!p) p = { x: l.x + Math.cos(a0) * radio, y: l.y + Math.sin(a0) * radio * PROF };
+    tiempoParte += Math.hypot(p.x - desde.x, (p.y - desde.y) / PROF) / caballoBase().sprintSpeed;
+    Object.assign(yo, { x: p.x, y: p.y, vel: 0, galope: false, sobre: null, alto: 0, choque: 0 });
+    yo.rumbo = Math.atan2(l.y - p.y, l.x - p.x);
+    const f = relieve.formaEn(yo.x, yo.y);
+    if (f) { yo.sobre = f; yo.alto = f.alto; }
+    polvo.limpiar();
+    lupaMeta = lupaVista = lupaPide = 1; lupaEspera = 0;
+  }
+  function viajar(id) {
+    const no = porQueNoViajar();
+    if (no) { decir(no, 2.2); return; }
+    mapaAbierto = false;
+    viaje = { t: 0, destino: id, salto: false };
+    audio.play('escape');
+  }
+  /** El fundido del viaje: a negro, el salto, y desde negro. Al campamento, entras directo. */
+  function moverViaje(dt) {
+    const V = CAMPO.viaje;
+    viaje.t += dt;
+    if (!viaje.salto && viaje.t >= V.fundido) {
+      viaje.salto = true;
+      if (viaje.destino === 'campamento') { viaje = null; usar({ tipo: 'campamento' }); return; }
+      llegar(viaje.destino, { x: yo.x, y: yo.y });
+      moverCarretas(0);
+    }
+    if (viaje.t >= 2 * V.fundido + V.negro) { decir(TC.viaje.llegaste(nombreDestino(viaje.destino)), 2.5); viaje = null; }
+  }
+  /** Dónde va cada destino en el mapa abierto (en el panel), para elegirlo con el mouse. */
+  function destinosEnElMapa(w, h) {
+    const G = geometriaMapa(w, h);
+    return destinosDeViaje().map((id, i) => { const l = PLANO.lugares.find((o) => o.id === id), [x, y] = G.P(l.x, l.y); return { id, i, x, y }; });
+  }
+  /** En el mapa: el número o un clic sobre un destino, y vas. */
+  function elegirEnElMapa() {
+    if (!CAMPO.viaje.activa) return;
+    const w = Math.floor(renderer.canvas.width / DENSIDAD), h = Math.floor(renderer.canvas.height / DENSIDAD);
+    const D = destinosEnElMapa(w, h);
+    for (const d of D) if (d.i < 9 && input.wasPressed('Digit' + (d.i + 1))) { viajar(d.id); return; }
+    if (input.mouse.pressed) {
+      const m = input.mouse, sobre = D.find((d) => Math.hypot(d.x - m.x, d.y - m.y) < 9);
+      if (sobre) viajar(sobre.id);
+    }
+  }
+
   /** 🌇 Si se puede esperar (hasta la noche, o hasta el día): cerca de un lugar (no el campamento) o de una carreta. */
   function puedeEsperar() {
     const E = CAMPO.esperar;
@@ -449,6 +739,8 @@ export function createCampoScene(services) {
     // (🔁 No en medio de un asalto ni con una carreta defendiéndose: el salto de horas la movía kilómetros, con el conductor
     // y los pasajeros parados en el desierto.)
     if (CAMPO.carretas.activa && (asalto.ahora || Object.keys(asalto.defensas).length)) return false;
+    // (🔁 Juez: ni con dinamita encendida, volando o en el suelo: la espera congelaba la mecha y estallaba horas después.)
+    if (dinamita.encendida || dinamita.vuelan.length || dinamita.enElSuelo.length) return false;
     if (cerca && cerca.lugar && cerca.tipo !== 'campamento') return true;
     return CAMPO.carretas.activa && carretas.activas.some((c) => Math.hypot(c.x - yo.x, (c.y - yo.y) / PROF) < E.carretaA);
   }
@@ -461,12 +753,18 @@ export function createCampoScene(services) {
       espera.salto = true;
       const t = gameState.tiempo || { dia: 0, parte: 0 };
       // (de la mañana o la tarde, a la noche; de la noche o la madrugada, a la mañana)
-      const hasta = espera.hacia === 'noche' ? 2 - t.parte : partesHasta(gameState, 0);
+      // (🛞 `partes`: las que se pidieron —arreglar una rueda—.)
+      const hasta = espera.partes || (espera.hacia === 'noche' ? 2 - t.parte : partesHasta(gameState, 0));
       if (hasta > 0) { pasar(gameState, hasta); revisarHistoria(gameState); }
       tiempoParte = 0;
       moverCarretas(0);
     }
-    if (espera.t >= E.tapa + E.cielo + E.destapa) { decir(espera.hacia === 'noche' ? TC.esperar.yaNoche : TC.esperar.yaDia, 2.5); espera = null; }
+    if (espera.t >= E.tapa + E.cielo + E.destapa) {
+      const luego = espera.luego;
+      if (!luego) decir(espera.hacia === 'noche' ? TC.esperar.yaNoche : TC.esperar.yaDia, 2.5);
+      espera = null;
+      if (luego) luego();
+    }
   }
 
   /** 🦌 Los animales, con lo que necesitan saber de ti: dónde estás, si galopás y cuánto hace que estás quieto. */
@@ -476,7 +774,7 @@ export function createCampoScene(services) {
     const t = gameState.tiempo || { dia: 0, parte: 0 };
     const SN = CAMPO.caza.sentidos;
     tapan = !yo.aPie ? [] : obstaculosCerca(yo.x - SN.tapan - 20, yo.y - SN.tapan - 20, yo.x + SN.tapan + 20, yo.y + SN.tapan + 20)
-      .filter((ob) => (ob.tipo === 'roca' || ob.tipo === 'arbusto') && Math.hypot(ob.x - yo.x, (ob.y - yo.y - 7) / PROF) < SN.tapan);
+      .filter((ob) => (COBERTURA[ob.tipo] || ob.tipo === 'arbusto') && Math.hypot(ob.x - yo.x, (ob.y - yo.y - 7) / PROF) < SN.tapan);
     fauna.actualizar(dt, { yo, quieto, dia: t.dia, parte: TIEMPO.partes[t.parte], como: SN.como[comoVoy()], tapado: tapadoPara, noche: !gameState.esDeDia });
   }
 
@@ -494,7 +792,7 @@ export function createCampoScene(services) {
     };
     // (Las que escapan campo traviesa no frenan porque estés delante: te esquivan —ver `carretas.terreno`—.)
     carretas.actualizar(dt, { dia: t.dia, parte: t.parte, va: tiempoParte }, (c) => asalto.retiene(c) || (!c.suelta && (carretas.delante(c, yo.x, yo.y + 7) || !!(caballo && carretas.delante(c, caballo.x, caballo.y + 7)))), asusta);
-    asalto.actualizar(dt, { yo, apuntando: input.mouse.right && !carneo, mira: mouseEnElMundo(), empuna: yo.empuna || 0 });
+    asalto.actualizar(dt, { yo, apuntando: derecho() && !carneo, mira: mouseEnElMundo(), empuna: yo.empuna || 0 });
   }
 
   /** 👂👁️ Cómo vas, para los sentidos de los animales (ver CAMPO.caza.sentidos.como). */
@@ -660,8 +958,19 @@ export function createCampoScene(services) {
     } else if (!yo.aPie && yo.vel > 20 && !paso.sobre && chocaCon(nx, ny)) {
       yo.choque = 0.35;
       audio.play('hitWall');
-    } else if (yo.aPie && !paso.sobre && chocaCon(nx, ny, true)) {
-      yo.vel = 0;
+    } else if (!paso.sobre && chocaCon(nx, ny, yo.aPie) && !chocaCon(yo.x, yo.y, yo.aPie)) {
+      // 🔁 (2026-11-29, Santi: arreglar los choques. Antes, a pie te quedabas clavado aunque sólo rozaras la piedra, y a
+      // caballo despacio la atravesabas: ahora, a pie o al paso, te deslizás por el borde: se busca, girando de a poco
+      // para un lado y para el otro, el rumbo más parecido al que querés que esté libre, y se avanza por ahí, más lento
+      // cuanto más giró. Si no hay por dónde, frenás. Si ya estás encimado —al bajarte del caballo—, salís.)
+      const puede = (x, y) => { if (chocaCon(x, y, yo.aPie)) return false; const p = relieve.moverse(yo.sobre, x, y, (a, b) => red.cerca(a, b, 70)); return p.ok && p.sobre === yo.sobre; };
+      const mx = nx - yo.x, my = (ny - yo.y) / PROF;
+      let salio = false;
+      for (const giro of [0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2, 1.45, -1.45]) {
+        const c = Math.cos(giro), s = Math.sin(giro), gx = (mx * c - my * s) * c, gy = (mx * s + my * c) * c;
+        if (puede(yo.x + gx, yo.y + gy * PROF)) { yo.x += gx; yo.y += gy * PROF; salio = true; break; }
+      }
+      if (!salio) yo.vel = 0;
     } else {
       if (paso.sobre !== yo.sobre) decir(paso.sobre ? TC.subiste(paso.sobre.nombre) : TC.bajaste, 1.8);
       yo.sobre = paso.sobre; yo.x = nx; yo.y = ny;
@@ -728,20 +1037,28 @@ export function createCampoScene(services) {
   function apuntar(dt) {
     yo.trasTiro = Math.max(0, (yo.trasTiro || 0) - dt);
     yo.fogonazo = Math.max(0, (yo.fogonazo || 0) - dt);
-    const quiere = !carneo && (input.mouse.right || yo.trasTiro > 0);
+    const quiere = !carneo && (derecho() || yo.trasTiro > 0);
     yo.empuna = Math.max(0, Math.min(1, (yo.empuna || 0) + (quiere ? dt / CAMPO.apuntar.saca : -dt / CAMPO.apuntar.guarda)));
     // 🎯 La mira, como en el asalto: el clic derecho la cierra en `mira.tiempoCierre`, y cada tiro la abre (el retroceso).
-    const M = CONFIG.mira, objetivo = input.mouse.right && !carneo ? 1 : 0, paso = dt / M.tiempoCierre;
+    const M = CONFIG.mira, objetivo = derecho() && !carneo ? 1 : 0, paso = dt / M.tiempoCierre;
     yo.apuntado = yo.apuntado < objetivo ? Math.min(1, yo.apuntado + paso) : Math.max(0, yo.apuntado - paso);
     yo.retroceso = Math.max(0, yo.retroceso - (arma.retroceso || 0) / M.retrocesoDecayTiempo * dt);
-    // Recargar: [R], o solo al quedarte sin balas. El Winchester, de a una.
-    if (yo.recargando > 0) { yo.recargando -= dt; if (yo.recargando <= 0) { yo.recargando = 0; yo.balas = arma.magazine; } }
-    else if (input.wasPressed('KeyR') && yo.balas < arma.magazine) recargar();
+    // 🔫 Recargar, bala por bala (CAMPO.recarga): cada [R] mete una; las que apretás mientras entra una, en fila.
+    if (yo.recargando > 0) {
+      yo.recargando -= dt;
+      if (yo.recargando <= 0) {
+        yo.recargando = 0; yo.balas = Math.min(arma.magazine, yo.balas + 1);
+        audio.play('recargaGuardia');
+        if (yo.fila > 0 && yo.balas < arma.magazine) { yo.fila -= 1; yo.recargando = porBala(); } else yo.fila = 0;
+      }
+    }
+    if (input.wasPressed('KeyR') && !carneo) {
+      const entrando = yo.recargando > 0 ? 1 : 0;
+      if (yo.balas + entrando + yo.fila < arma.magazine) { if (entrando) yo.fila += 1; else yo.recargando = porBala(); }
+    }
   }
-  function recargar() {
-    yo.recargando = arma.reloadTime * (arma.recargaPorBala ? arma.magazine - yo.balas : 1);
-    audio.play('cover');
-  }
+  /** Lo que tarda tu arma en meter una bala. */
+  const porBala = () => CAMPO.recarga.porBala[arma.id] ?? CAMPO.recarga.otra;
 
   /**
    * 🎯 CUÁNTO SE PUEDE IR LA BALA (en radianes), la misma cuenta del asalto (`dispersionActual`): la del arma suelta o
@@ -762,12 +1079,19 @@ export function createCampoScene(services) {
    */
   function disparar(dt) {
     yo.fuego = Math.max(0, yo.fuego - dt);
+    // (Disparar corta la fila de la recarga: la bala que está entrando termina, las demás no.)
+    if (input.mouse.pressed && yo.fila > 0) yo.fila = 0;
     if (!input.mouse.down || yo.fuego > 0 || carneo || yo.recargando > 0) return;
-    if (yo.balas <= 0) { recargar(); return; }
+    // 🧨 (Con la dinamita encendida en una mano, sólo un arma corta: el revólver. Santi: "si tenés revólver o arma corta
+    // con click izquierdo podés seguir disparando".)
+    if (dinamita.encendida && (arma.perdigones || arma.id === 'winchester')) return;
+    // (Sin balas: clic, y nada. No recarga solo.)
+    if (yo.balas <= 0) { if (input.mouse.pressed) audio.play('cock'); return; }
     yo.fuego = arma.fireRate || 0.4;
     yo.balas -= 1;
     tiroReciente = 0.2;   // (🐎 las carretas que lo oyen se ponen al trote)
-    if (CAMPO.carretas.activa) asalto.oirTiro(yo.x, yo.y);   // (🔫 y los escopeteros que lo oyen se ponen en guardia)
+    if (CAMPO.carretas.activa) asalto.oirTiro(yo.x, yo.y);
+    if (CAMPO.acampados.activa) acampados.oirTiro(yo.x, yo.y);   // (⛺ los acampados se paran a mirar, o escapan)
     // (El tiro sale en el momento: el brazo se levanta de golpe y queda arriba un rato.)
     yo.empuna = 1; yo.trasTiro = CAMPO.apuntar.queda; yo.fogonazo = 0.08;
     audio.play(arma.perdigones ? 'escopetazo' : arma.id === 'winchester' ? 'rifleGuardia' : 'playerShot');
@@ -778,7 +1102,9 @@ export function createCampoScene(services) {
     const lejos = Math.hypot(m.x - bx, m.y - by);
     const bala = (a, fuerza) => {
       const meta = [bx + Math.cos(a) * lejos, by + Math.sin(a) * lejos];
-      tiros.push({ x: bx, y: by, vx: Math.cos(a) * arma.bulletSpeed, vy: Math.sin(a) * arma.bulletSpeed, recorrido: 0, fuerza, meta, aPie: !!yo.aPie, sx: bx, sy: by, largo: lejos, alto: !yo.aPie, conductor: CAMPO.carretas.activa ? asalto.apuntado(meta) : null });
+      // (`apuntado` y `factor`: para el daño a la gente, el del tren —ver `golpeDe`—.)
+      tiros.push({ x: bx, y: by, vx: Math.cos(a) * arma.bulletSpeed, vy: Math.sin(a) * arma.bulletSpeed, recorrido: 0, fuerza, meta, aPie: !!yo.aPie, sx: bx, sy: by, largo: lejos, alto: !yo.aPie, conductor: CAMPO.carretas.activa ? asalto.apuntado(meta) : null,
+        apuntado: yo.apuntado || 0, factor: arma.perdigones ? arma.factorPerdigon : 1, px: yo.x, py: yo.y + 7 });
     };
     if (arma.perdigones) {
       for (let i = 0; i < arma.perdigones; i++) bala(hacia + (i / (arma.perdigones - 1) - 0.5) * 2 * medio + rng.spread(medio / arma.perdigones), arma.damage * arma.factorPerdigon);
@@ -788,6 +1114,13 @@ export function createCampoScene(services) {
     espantos.push({ t: C.tiros.reaccion, x: yo.x, y: yo.y });
   }
 
+  /**
+   * 💥 Lo que lleva tu bala para pegarle a una persona como en el tren (`danioEnColumna`, world/cuerpos.js): adonde
+   * estaba la mira, cuánto apuntaste, qué parte del alcance recorrió, la caída de tu arma y el factor del perdigón.
+   */
+  const golpeDe = (b) => ({ deJugador: true, meta: b.meta, apuntado: b.apuntado, lejos: b.recorrido / arma.range, caida: arma.caida, factor: b.factor,
+    // (🛡️ La cobertura baja delante del que recibe: desde tus pies cuando tiraste. Montado, tu bala le pasa por encima.)
+    baja: b.aPie ? (col) => bajaDelante(b.px, b.py, col) : null });
   /** 💥 Las balas en vuelo: avanzan, pegan en el primer animal que cruzan (ver fauna.impacto) o se pierden. */
   let espantos = [];
   function moverBalas(dt) {
@@ -799,14 +1132,17 @@ export function createCampoScene(services) {
       const x0 = b.x, y0 = b.y;
       b.x += b.vx * dt; b.y += b.vy * dt; b.antes = [x0, y0];
       b.recorrido += Math.hypot(b.x - x0, (b.y - y0) / PROF);
-      if (b.recorrido > arma.range) { b.fin = true; continue; }
+      if (b.recorrido > arma.range) { b.fin = true; if (CAMPO.acampados.activa) acampados.caeBala(b.x, b.y); continue; }
       // 🪨 (Una piedra en el medio: la bala llega hasta ahí y no sigue. Lo que esté antes de la piedra, sí le pega.)
       const pi = piedraEnElTiro(x0, y0, b.x, b.y, b), hx = pi ? pi.x : b.x, hy = pi ? pi.y : b.y;
       // 🔫 (El conductor de una carreta: la bala lo mata. La lona la para; la madera, sólo si tiraste a pie.)
-      const enCarreta = CAMPO.carretas.activa && asalto.bala(x0, y0, hx, hy, b.conductor, b.aPie, b.fuerza);
+      const enCarreta = CAMPO.carretas.activa && asalto.bala(x0, y0, hx, hy, b.conductor, b.aPie, golpeDe(b));
       if (enCarreta) { b.fin = true; audio.play(enCarreta === 'tela' || enCarreta === 'madera' ? 'hitWall' : 'hitFlesh'); continue; }
+      // ⛺ (La gente de un campamento de paso.)
+      const enGente = CAMPO.acampados.activa && acampados.bala(x0, y0, hx, hy, golpeDe(b));
+      if (enGente) { b.fin = true; audio.play(enGente === 'tapa' ? 'hitWall' : 'hitFlesh'); continue; }
       const golpe = fauna.impacto(x0, y0, hx, hy, b.meta);
-      if (!golpe) { if (pi) { b.fin = true; audio.play('hitWall'); } continue; }
+      if (!golpe) { if (pi) { b.fin = true; audio.play('hitWall'); if (CAMPO.acampados.activa) acampados.caeBala(pi.x, pi.y); } continue; }
       b.fin = true;
       const lejos = b.recorrido / arma.range;
       const fuerza = b.fuerza * (lejos > caida.plenoHasta ? 1 + (caida.alFinal - 1) * (lejos - caida.plenoHasta) / Math.max(0.001, 1 - caida.plenoHasta) : 1);
@@ -826,6 +1162,9 @@ export function createCampoScene(services) {
     // 🔫 La carreta que frenaste (montado o a pie).
     const carreta = CAMPO.carretas.activa ? asalto.cerca(yo) : null;
     if (carreta) return { tipo: 'carreta', carreta };
+    // ⛺ Un campamento de paso (montado o a pie: no se "entra", se llega al fuego).
+    const acamp = CAMPO.acampados.activa ? acampados.cerca(yo) : null;
+    if (acamp) return { tipo: 'acampado', acamp };
     // 🚶 A pie no se entra a ningún lado: primero, el caballo.
     if (yo.aPie) return caballo && Math.hypot(caballo.x - yo.x, (caballo.y - yo.y) / PROF) <= CAMPO.aPie.subir ? { tipo: 'montar' } : null;
     let mejor = null, dMejor = Infinity;
@@ -841,6 +1180,7 @@ export function createCampoScene(services) {
   function usar(c) {
     if (c.tipo === 'montar') { bajarOSubir(); return; }
     if (c.tipo === 'carreta') { asalto.usar(c.carreta, estado.carga); return; }
+    if (c.tipo === 'acampado') { acampados.usar(c.acamp); return; }
     if (c.tipo === 'presa') {
       if (c.montado) { decir(TC.bajateParaCarnear, 2); return; }
       empezarCarneo(c.presa);
@@ -947,11 +1287,23 @@ export function createCampoScene(services) {
       if (!enVista(l.x, l.y, 300)) continue;
       for (const pieza of piezasDe(l, noche)) cosas.push({ y: pieza.y, draw: () => pieza.draw(r) });
     }
+    // ⛺ Los campamentos de paso: lo fijo (carpas, fuego, troncos) y su gente.
+    if (CAMPO.acampados.activa) {
+      for (const l of acampados.lugares()) {
+        if (!enVista(l.x, l.y, 300)) continue;
+        for (const pieza of piezasDe(l, noche)) cosas.push({ y: pieza.y, draw: () => pieza.draw(r) });
+      }
+      cosas.push(...acampados.cosas(r, noche, enVista));
+    }
     // (La cámara sin pegar a la grilla: los que se mueven se cuentan desde ella, para no dar saltitos a tu lado.)
     const camCruda = { x: yo.x - vista.w / 2, y: yo.y - yo.alto - vista.h / 2 };
     if (CAMPO.caza.activa) for (const a of fauna.visibles()) if (enVista(a.x, a.y)) cosas.push({ y: a.y, draw: () => fauna.dibujar(r, a, noche, camCruda, cam) });
     if (CAMPO.carretas.activa) cosas.push(...carretas.cosas(r, cam, vista, noche, camCruda, (rr, c, gx, gy, antes) => asalto.dibujarConductor(rr, c, gx, gy, noche, antes)));
     if (CAMPO.carretas.activa) cosas.push(...asalto.cosas(r, noche, enVista));
+    // 🧨 (La dinamita: la que vuela, la del suelo y el humo; y la de tu mano, chispeando.)
+    cosas.push(...dinamita.cosas(r, fauna.reloj));
+    cosas.push(...restosRotos.cosas(r, noche, enVista));
+    if (dinamita.encendida) cosas.push({ y: yo.y + 7.02, draw: () => dinamita.dibujarEnMano(r.ctx, yo.x + (Math.cos(yo.mira || 0) >= 0 ? 5 : -5), yo.y + (yo.aPie ? -2 : -10), fauna.reloj) });
     for (const [mx, my] of mojonesEn(cam)) cosas.push({ y: my, draw: () => dibujarMojon(r, mx, my, noche) });
     // Lo alto: delante o detrás de James según de qué lado de su borde de abajo esté (en la columna de James).
     for (const f of relieve.formas) {
@@ -1000,7 +1352,10 @@ export function createCampoScene(services) {
 
     if (miraEn) {
       r.ctx.save(); r.ctx.setTransform(miraEn.T);
-      dibujarMiraNueva(r, miraEn.m.x, miraEn.m.y, { apuntado: yo.apuntado, escopeta: !!arma.perdigones, bloqueada: yo.recargando > 0 });
+      // 🧨 (El arco de la dinamita encendida, encima del velo de la noche, como la mira.)
+      if (dinamita.encendida) dinamita.dibujarArco(r.ctx, { x: yo.x, y: yo.y + 7 }, miraEn.m, !!yo.aPie, fauna.reloj);
+      // (`abre`: lo que falta para el próximo tiro —la cadencia del arma—.)
+      dibujarMiraNueva(r, miraEn.m.x, miraEn.m.y, { apuntado: yo.apuntado, escopeta: !!arma.perdigones, bloqueada: yo.recargando > 0, abre: Math.max(0, Math.min(1, yo.fuego / (arma.fireRate || 0.4))) });
       r.ctx.restore();
     }
 
@@ -1010,6 +1365,7 @@ export function createCampoScene(services) {
     dibujarPanel(r, w, h, cam);
     if (mapaAbierto) dibujarMapa(r, w, h);
     if (espera) dibujarEspera(r, w, h);
+    if (viaje) dibujarViaje(r, w, h);
     menu.render(r, colors, T.interior.dialogoAyuda);
   }
 
@@ -1072,9 +1428,13 @@ export function createCampoScene(services) {
       r.rect(-2, -7, 4, 7, os('#2a1d14'));
       r.rect(-w / 2 + 3, -alto + 4, 3, 3, noche ? '#e8c060' : '#33281f');
     });
+    // (⛺ La carpa, en un lienzo guardado por color: así le tapa el contorno a la gente que está detrás —el contorno se
+    // pinta al final, encima de todo—. 🔁 2026-11-28: el que se agachaba detrás de la carpa se veía dibujado en línea
+    // por encima de ella.)
     const carpa = (p, color) => pieza(p, E.carpa, (r) => {
-      for (let k = 0; k < 10; k++) r.rect(-10 + k, -k * 1.2 - 1, 20 - 2 * k, 1.2, os(color));
-      r.rect(-1, -5, 2, 5, os('#2a1d14'));
+      const c1 = os(color), c2 = os('#2a1d14'), cv = lienzoCarpa(c1, c2);
+      r.ctx.drawImage(cv, -10, -12, 20, 13);
+      estiloNuevo.taparGente(r.ctx, cv, -10, -12, 20, 13);
     });
     const fuego = (p) => pieza(p, E.fuego, (r) => {
       r.rect(-4, -1, 8, 2, os('#4a3a2a'));
@@ -1124,6 +1484,52 @@ export function createCampoScene(services) {
       r.rect(-12, -32, 24, 3, os('#5e4634')); r.rect(10, -22, 6, 2, os('#3a3430')); r.rect(15, -22, 2, 6, os('#3a3430'));
     });
     if (l.id === 'tanque') return [tanque([x, y])];
+    // ⛺ Un campamento de paso (world/acampados.js dice dónde va cada cosa).
+    if (l.id === 'acampado') {
+      return l.piezas.map((p) => {
+        const en = [p.x, p.y];
+        if (p.tipo === 'carpa') return carpa(en, p.color);
+        if (p.tipo === 'fuego') return fuego(en);
+        if (p.tipo === 'mula') return caballoQuieto(en, '#7a6a5a');
+        // 🛡️ (Los barriles y las cajas: los dibujos del tren. El barril, 16 × 17 puntos; la caja, el cajón chico de la torre.)
+        if (p.tipo === 'barril' || p.tipo === 'caja') return { y: p.y, draw: (r) => {
+          const PT = CONFIG.estilo.punto / 4, luz = noche ? CONFIG.tresCuartos.sueloNoche : 0;
+          if (p.tipo === 'barril') pintarTapando(r.ctx, Math.round(p.x / PT) - 8, Math.round(p.y / PT) - 16, 16, 17, luz, (R) => pintarBarril(R, 'parado', 0, 0));
+          else pintarTapando(r.ctx, Math.round(p.x / PT) - 10, Math.round(p.y / PT) - 19, 20, 20, luz, (R) => pintarCajon(R, 18, 7, 11));
+        } };
+        // 🛞 (La carreta de los colonos: el dibujo de las del camino, de costado.)
+        if (p.tipo === 'carreta') return { y: p.y, draw: (r) => {
+          // (🛞 `rota`: sin la rueda de atrás, el eje sobre un cajón.)
+          const D = dibujoCarreta({ tipo: 'colono', tam: 'grande', vista: 'este', pose: p.rota ? 'rota' : 'rueda' }, noche), PT = CONFIG.estilo.punto / 4;
+          const x0 = p.x - D.x * PT, y0 = p.y - D.y * PT, w = D.lienzo.width * PT, h = D.lienzo.height * PT;
+          const prev = r.ctx.imageSmoothingEnabled; r.ctx.imageSmoothingEnabled = false;
+          r.ctx.drawImage(D.lienzo, x0, y0, w, h);
+          r.ctx.imageSmoothingEnabled = prev;
+          estiloNuevo.taparGente(r.ctx, D.lienzo, x0, y0, w, h);
+        } };
+        // 🧨 (La de los colonos, hecha pedazos: la pila, con sus bolsas.)
+        if (p.tipo === 'carretaRota') return { y: p.y - 6, draw: (r) => pintarCarretaRota(r.ctx, p.x, p.y, 'sacos', noche ? CONFIG.tresCuartos.sueloNoche : 0) };
+        // (La rueda partida, tirada en el suelo: el aro oscuro visto de arriba —un óvalo—, los rayos y el cubo; le falta un
+        // pedazo del aro a la derecha, que está tirado al lado.)
+        if (p.tipo === 'rueda') return pieza(en, E.fuego, (r) => {
+          const aro = os('#3a2618'), rayo = os('#7a5434'), cubo = os('#22160e');
+          r.rect(-4, -7, 8, 1, aro); r.rect(-6, -6, 2, 1, aro); r.rect(-7, -5, 1, 3, aro); r.rect(-6, -2, 2, 1, aro);
+          r.rect(-4, -1, 8, 1, aro); r.rect(4, -2, 2, 1, aro); r.rect(4, -6, 1, 1, aro);
+          r.rect(-6, -4, 5, 1, rayo); r.rect(1, -4, 5, 1, rayo); r.rect(0, -6, 1, 1, rayo); r.rect(-1, -2, 1, 1, rayo);
+          r.rect(-1, -5, 2, 2, cubo);
+          // (el pedazo de aro partido)
+          r.rect(9, -3, 3, 1, aro); r.rect(11, -4, 1, 1, aro);
+        });
+        if (p.tipo === 'brasas') return pieza(en, E.fuego, (r) => { r.rect(-4, -1, 8, 2, os('#3a2e24')); r.rect(-1, -2, 2, 1, os('#5a4434')); });
+        // (La batea, con una pala clavada al lado.)
+        if (p.tipo === 'batea') return pieza(en, E.fuego, (r) => {
+          r.rect(-5, -2, 10, 2, os('#6a5a48')); r.rect(-4, -3, 8, 1, os('#8a7a64'));
+          r.rect(8, -10, 1, 9, os('#5e4634')); r.rect(7, -2, 3, 2, os('#5a5a5a'));
+        });
+        // (El tronco donde se sienta cada uno.)
+        return pieza(en, E.fuego, (r) => { r.rect(-4, -2, 8, 2, os('#7a5a3e')); r.rect(-4, -2, 8, 1, os('#9a7a56')); r.rect(-5, -2, 1, 2, os('#b09068')); });
+      });
+    }
     if (l.id === 'puesto') return [estacion(l.estacion || [x, y], true), casa(en(30, -10), 22, 12, '#8a7a66', '#5a4a3c', true)];
     if (l.id === 'pueblo') {
       const piezas = l.estacion ? [estacion(l.estacion, false)] : [];
@@ -1134,6 +1540,22 @@ export function createCampoScene(services) {
       return piezas;
     }
     return [];
+  }
+
+  /** ⛺ El dibujo de la carpa (de x -10 a 10 y de y -12 a 1, a 5 puntos por unidad), uno por color. */
+  const lienzosCarpa = new Map();
+  function lienzoCarpa(c1, c2) {
+    const k = c1 + c2;
+    let cv = lienzosCarpa.get(k);
+    if (cv) return cv;
+    cv = document.createElement('canvas'); cv.width = 100; cv.height = 65;
+    const x = cv.getContext('2d');
+    x.scale(5, 5); x.translate(10, 12);
+    x.fillStyle = c1;
+    for (let i = 0; i < 10; i++) x.fillRect(-10 + i, -i * 1.2 - 1, 20 - 2 * i, 1.2);
+    x.fillStyle = c2; x.fillRect(-1, -5, 2, 5);
+    lienzosCarpa.set(k, cv);
+    return cv;
   }
 
   function oscurecer(c) {
@@ -1260,7 +1682,12 @@ export function createCampoScene(services) {
     // El aguante del caballo.
     r.text(TC.aguante, 8, h - 22, '#e8d8b0', 'left', { tam: 7 });
     // 💥 Las balas que quedan en el arma (o recargando).
-    r.text(yo.recargando > 0 ? TC.recargando : TC.balas(yo.balas, arma.magazine), 8, h - 40, '#e8d8b0', 'left', { tam: 7 });
+    r.text(yo.recargando > 0 ? TC.cargando(yo.balas, arma.magazine, yo.fila) : TC.balas(yo.balas, arma.magazine), 8, h - 40, '#e8d8b0', 'left', { tam: 7 });
+    // 🧨 La dinamita: cuántas llevas; encendida, la mecha.
+    if (CAMPO.dinamita.activa) {
+      if (dinamita.encendida) r.text(TC.mecha(dinamita.mecha), 8, h - 50, dinamita.mecha < 1 ? '#ff8060' : '#f3c070', 'left', { tam: 7 });
+      else if (gameState.campo.dinamita > 0) r.text(TC.dinamita(gameState.campo.dinamita), 8, h - 50, '#e8d8b0', 'left', { tam: 7 });
+    }
     r.rect(8, h - 18, 60, 5, 'rgba(20,14,10,0.7)');
     r.rect(9, h - 17, Math.round(58 * estado.aguante), 3, yo.reventado ? '#b04030' : '#d8b060');
     r.text(yo.aPie ? TC.ayudaAPie : TC.ayuda, w - 6, h - 6, '#e8d8b0', 'right', { tam: 6 });
@@ -1297,7 +1724,8 @@ export function createCampoScene(services) {
     if (cerca && !carneo && !yo.caido && !menu.activo() && !mapaAbierto) {   // (🩸 caído, nada que usar)
       const U = TC.usar;
       const txt = cerca.tipo === 'pueblo' ? (cerca.lugar.puebloId === PUEBLO_DE_VERDAD ? U.pueblo(cerca.lugar.nombre) : U.puebloLejos(cerca.lugar.nombre))
-        : cerca.tipo === 'presa' ? (cerca.montado ? U.presaMontado(TC.animal[cerca.presa.tipo]) : U.presa(TC.animal[cerca.presa.tipo])) : U[cerca.tipo];
+        : cerca.tipo === 'presa' ? (cerca.montado ? U.presaMontado(TC.animal[cerca.presa.tipo]) : U.presa(TC.animal[cerca.presa.tipo]))
+        : cerca.tipo === 'acampado' ? U.acampado(TC.acampados[cerca.acamp.gr.tipo].titulo) : U[cerca.tipo];
       const sx = ((yo.x - cam.x) * lupa()) / DENSIDAD, sy = ((yo.y - yo.alto - cam.y) * lupa()) / DENSIDAD - 22;
       r.text(txt, Math.round(sx), Math.round(sy), '#f3e2a0', 'center', { tam: 7 });
     }
@@ -1343,6 +1771,14 @@ export function createCampoScene(services) {
     const A = CIELOS[lista[i]], B = CIELOS[lista[i + 1]];
     return { cielo: A.cielo.map((c, j) => mezclar(c, B.cielo[j], k)), tierra: mezclar(A.tierra, B.tierra, k), sol: mezclar(A.sol, B.sol, k) };
   }
+  /** 🧭 El fundido del viaje rápido: a negro y desde negro. */
+  function dibujarViaje(r, w, h) {
+    const V = CAMPO.viaje, t = viaje.t;
+    const k = t < V.fundido ? t / V.fundido : t < V.fundido + V.negro ? 1 : 1 - (t - V.fundido - V.negro) / V.fundido;
+    const f = estiloNuevo.activo ? estiloNuevo.lienzoFino(r.ctx) : r.ctx;
+    f.save(); f.globalAlpha = suave(Math.max(0, Math.min(1, k))); f.fillStyle = '#000'; f.fillRect(0, 0, w, h); f.restore();
+  }
+
   function dibujarEspera(r, w, h) {
     const E = CAMPO.esperar, t = espera.t, aNoche = espera.hacia === 'noche';
     // (tapa y destapa parejo)
@@ -1403,11 +1839,17 @@ export function createCampoScene(services) {
   }
 
   /** 🗺️ El mapa: el papel de la región, con lo que sabés y dónde estás. */
+  /** Dónde va el papel del mapa en el panel, y `P`: de un punto del plano al panel. */
+  function geometriaMapa(w, h) {
+    const esc = Math.min((w - 40) / M.w, (h - 50) / M.h);
+    const ox = Math.round((w - M.w * esc) / 2), oy = Math.round((h - M.h * esc) / 2) + 4;
+    const P = (x, y) => [ox + (Math.max(M.x, Math.min(M.x + M.w, x)) - M.x) * esc, oy + (Math.max(M.y, Math.min(M.y + M.h, y)) - M.y) * esc];
+    return { esc, ox, oy, P };
+  }
   function dibujarMapa(r, w, h) {
     const { TINTA, TINTA_SUAVE, SELLO } = TINTAS;
     r.ctx.globalAlpha = 0.5; r.rect(0, 0, w, h, '#000'); r.ctx.globalAlpha = 1;
-    const esc = Math.min((w - 40) / M.w, (h - 50) / M.h);
-    const ox = Math.round((w - M.w * esc) / 2), oy = Math.round((h - M.h * esc) / 2) + 4;
+    const { esc, ox, oy } = geometriaMapa(w, h);
     papel(r, ox - 10, oy - 18, Math.round(M.w * esc) + 20, Math.round(M.h * esc) + 30);
     r.text(TC.mapa.titulo, ox, oy - 6, SELLO, 'left', { tam: 9, halo: false });
     // (Lo que el plano pone del otro lado del marco —los bordes—, pegado al marco.)
@@ -1452,7 +1894,19 @@ export function createCampoScene(services) {
     // Tú: un punto que titila.
     const tx = yo.x / ESCALA + M.x, ty = yo.y / (ESCALA * PROF) + M.y, [x, y] = P(tx, ty);
     if (Math.floor(performance.now() / 300) % 2) r.rect(Math.round(x) - 2, Math.round(y) - 2, 5, 5, '#b02020');
-    r.text(TC.ayudaMapa, ox + Math.round(M.w * esc), oy + Math.round(M.h * esc) + 8, TINTA_SUAVE, 'right', { tam: 6, halo: false });
+    // 🧭 Los destinos del viaje rápido: un círculo con su número; el que tiene el mouse encima, más marcado.
+    let ayuda = TC.ayudaMapa;
+    if (CAMPO.viaje.activa) {
+      const no = porQueNoViajar(), m = input.mouse;
+      for (const d of destinosEnElMapa(w, h)) {
+        const encima = !no && Math.hypot(d.x - m.x, d.y - m.y) < 9, rad = encima ? 7 : 6, color = no ? TINTA_SUAVE : SELLO;
+        for (let k = 0; k < 40; k++) { const a = (k / 40) * Math.PI * 2; r.rect(Math.round(d.x + Math.cos(a) * rad), Math.round(d.y + Math.sin(a) * rad), 1, 1, color); }
+        if (encima) r.rect(Math.round(d.x) - 1, Math.round(d.y) - 1, 3, 3, SELLO);
+        r.text(String(d.i + 1), Math.round(d.x) + rad + 3, Math.round(d.y) + 2, color, 'left', { tam: 6, halo: false });
+      }
+      ayuda = no || TC.viaje.ayuda;
+    }
+    r.text(ayuda, ox + Math.round(M.w * esc), oy + Math.round(M.h * esc) + 8, TINTA_SUAVE, 'right', { tam: 6, halo: false });
   }
 
   return { enter, exit, update, render };

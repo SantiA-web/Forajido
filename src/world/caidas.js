@@ -4246,6 +4246,17 @@ DIBUJOS.cajonTorre = {
 };
 
 /**
+ * 🧨 Lo que queda de una cosa rota (`tipo`: 'barril', 'cajonTorre', 'cajonChico', 'saca', 'valija'…), con su pintor `R`,
+ * para el campo (world/restosCampo.js): { w, h } en puntos, o null si no tiene dibujo roto.
+ */
+export function pintarRoto(R, tipo, v = 0) {
+  const d = DIBUJOS[tipo] && DIBUJOS[tipo].roto;
+  if (!d) return null;
+  d.pintar(R, v);
+  return { w: d.w, h: d.h };
+}
+
+/**
  * 📦 LA BOLSA DE CARGA (harina o arpillera), acostada (vista desde arriba, 8 de alto) o parada de frente (9 de alto), del
  * ancho `an`, desde (0, 0): con el pliegue de la punta atada, la trama y, la de harina, el sello azul del molino.
  */

@@ -34,7 +34,8 @@ function hash(a, b, c = 0) {
  * `LUGARES` (de la escena), `deX`/`deY` (del plano al mundo), `verdor(x, y)`, `animales()` (los de ahora),
  * `PROF` (cuánto se achata lo que va al fondo), `S` (CAMPO.senales).
  */
-export function crearSenales({ LUGARES, deX, deY, verdor, animales, PROF, S }) {
+// (⛺ `extra()`: fogatas que van y vienen —las de los campamentos de paso, world/acampados.js—: { id, x, y, pie }.)
+export function crearSenales({ LUGARES, deX, deY, verdor, animales, PROF, S, extra = () => [] }) {
   let reloj = 0;
 
   // ── De dónde sale el humo ──
@@ -103,7 +104,7 @@ export function crearSenales({ LUGARES, deX, deY, verdor, animales, PROF, S }) {
   function dibujarHumo(ctx, cam, vista, parte, celda) {
     const H = S.humo, alto = H.sube * H.vida + 20, lado = H.viento * H.vida + H.radio[1] * 2;
     const claros = [], negros = [];
-    for (const f of fuentes) {
+    for (const f of [...fuentes, ...extra()]) {
       if (!enVista(cam, vista, f.x - 30, f.y - alto * 1.3, f.x + lado * 1.5, f.pie + 10)) continue;
       const fuerza = f.chimenea ? H.chimeneas[parte] ?? 0 : 1;
       if (fuerza > 0) bocanadas(f, fuerza, f.negro ? negros : claros);
@@ -116,7 +117,7 @@ export function crearSenales({ LUGARES, deX, deY, verdor, animales, PROF, S }) {
   /** 🌙 El brillo del fuego, de noche: la fogata y las ventanas alumbran un poco alrededor (después del velo). */
   function dibujarBrillos(ctx, cam, vista, celda) {
     const B = S.brillo, temblor = 1 + 0.08 * Math.sin(reloj * 7) + 0.05 * Math.sin(reloj * 13);
-    for (const [x, y] of fogatas) if (enVista(cam, vista, x - B.fogata, y - B.fogata, x + B.fogata, y + B.fogata)) brillo(ctx, x, y, B.fogata * temblor, celda, 0.9);
+    for (const [x, y] of [...fogatas, ...extra().map((f) => [f.x, f.pie - 4])]) if (enVista(cam, vista, x - B.fogata, y - B.fogata, x + B.fogata, y + B.fogata)) brillo(ctx, x, y, B.fogata * temblor, celda, 0.9);
     for (const [x, y] of ventanas) if (enVista(cam, vista, x - B.ventana, y - B.ventana, x + B.ventana, y + B.ventana)) brillo(ctx, x, y, B.ventana, celda, 0.6);
   }
 

@@ -57,6 +57,8 @@ import { ESCONDITES_DEL_MALETIN } from '../world/train.js';
 import { completarTentacion, senalDe, precioDeLaSenal, rastreadorPara, vigilar, pagarLaSenal, echar } from '../systems/tentacion.js';
 import { TENTACION } from '../data/tentacion.js';
 import { CAMPO } from '../data/campo.js';
+import { REGION } from '../data/region.js';
+import { TC } from '../text/campo.js';
 import { completarCampamento, visitaNueva, pendienteDe, opcionesDe as opcionesDelMomento, elegir, MOMENTOS, revisarEncargo, encargoAbierto, tieneMaletin, tambienDe, revisarHistoria } from '../data/momentos.js';
 import { TH } from '../text/historia.js';
 import { historiaActiva, alVolverDelPueblo, recogerRecados } from '../systems/historia.js';
@@ -516,11 +518,28 @@ export function createCampScene(services) {
      * gesto de cuidar al animal por uno de administrar objetos. Ahora es la
      * primera opción de la lista: lo normal sigue siendo lo más fácil.
      */
-    const opciones = [
+    // 🧭 (2026-11-27, Santi: "Haría que el viaje rápido funcione desde el campamento base hacia cualquier pueblo".) Con el
+    // campo prendido, el poste ofrece ir directo a un pueblo: montas y llegas allá (data/campo.js, `viaje`).
+    const viajar = CAMPO.activa && CAMPO.viaje && CAMPO.viaje.activa;
+    const deSiempre = () => [
       { id: '__comer', texto: T.camp.posteComer },
+      ...(viajar ? [{ id: '__viajar', texto: TC.viaje.poste }] : []),
       ...opcionesDe('horse', HORSES, gameState.horse || 'criollo'),
     ];
+    const nombre = (id) => (REGION.lugares.find((l) => l.id === id) || {}).nombre || id;
+    const opciones = deSiempre();
     menu.abrir(T.camp.posteTitulo, opciones, (id) => {
+      if (id === '__viajar') {
+        menu.refrescar([...CAMPO.viaje.pueblos.map((p) => ({ id: '__a|' + p, texto: TC.viaje.a(nombre(p)) })), { id: '__volver', texto: TC.viaje.volver }]);
+        return true;
+      }
+      if (id === '__volver') { menu.refrescar(deSiempre()); return true; }
+      if (id.startsWith('__a|')) {
+        decir(T.camp.posteMontar, 1.0);
+        audio.play('escape');
+        scenes.goTo('campo', { viaje: id.slice(4) });
+        return false;
+      }
       if (id === '__comer') {
         decir(T.camp.poste(caballoActual(gameState).name));
         audio.play('cover');
@@ -528,10 +547,7 @@ export function createCampScene(services) {
       }
       gameState.horse = id;
       audio.play('loot');
-      menu.refrescar([
-        { id: '__comer', texto: T.camp.posteComer },
-        ...opcionesDe('horse', HORSES, gameState.horse),
-      ]);
+      menu.refrescar(deSiempre());
       return true;
     });
   }

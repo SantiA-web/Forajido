@@ -21005,6 +21005,52 @@ los pasajeros que vuelven no esquivan matas y entran por el mismo punto de la pu
 el suelo al bajarse.
 Sigue: etapa 5 del campo con vida (campamentos de paso y viaje rápido), con plan primero.
 
+## ✅ 2026-11-27 al 2026-11-29: EL VIAJE RÁPIDO, LOS CAMPAMENTOS DE PASO, LA DINAMITA Y EL TIROTEO DEL CAMPO
+
+- ✅ **El viaje rápido** *(Santi: "Pondría el viaje rápido a los otros pueblos ahora pero sin añadir las cosas del
+  medio")*: desde el mapa [M] o el poste del campamento, a cualquier pueblo; fundido a negro y llegas montado a la
+  entrada (`CAMPO.viaje`). ⏭️ Los encuentros del camino, después.
+- ✅ **Etapa 5 del campo con vida: los campamentos de paso** (`world/acampados.js`, `CAMPO.acampados`), con agenda
+  escrita, sin azar:
+  - los **buscadores de oro** en los arroyos: de día charlar, vender carne, pedir agua o robarles; de noche, a pie, la
+    lata del oro sin despertarlos;
+  - **armados** *(Santi: "en el desierto de la frontera es imposible andar sin armas")*: si les tiras, los armados pelean
+    como los escopeteros (se cubren detrás de piedras y carpas) y los otros escapan; 100 de vida y daño por zonas del
+    tren;
+  - los **colonos varados** *(Santi: "No hagas nada vinculado a la historia todavía, solo ponelos con sus mecánicas")*:
+    rueda partida, una sola vez; ayudarlos con carne o arreglarles la rueda (honor) o robarles (se rinden).
+- ✅ **Más cosas para cubrirse** *(Santi: "troncos caídos, algarrobo y rocas rojas más grandes")*: el tronco caído, el
+  algarrobo y el mojón en el campo (`CAMPO.obstaculos.pesos`), con **cobertura baja** como la barra del tren
+  (`CAMPO.coberturaBaja`). 🔁 **Los montículos de arena salieron del juego** (también del galope y la huida).
+- ✅ **La dinamita en el campo** (`world/dinamitaCampo.js`, `CAMPO.dinamita`): [Q] la enciende, se ve el arco, clic
+  derecho la tira; pasa sobre lo bajo, choca con lo alto; la mecha corre desde que la enciendes y te puede explotar en
+  la mano. Rompe carpas, barriles, cajas y carretas *(Santi: "Las cosas naturales propongo que no se destruyan")*; los
+  pedazos quedan y se borran (`world/restosCampo.js`); la carreta queda como pila con la mitad de la carga.
+- ✅ **El humo de la explosión** *(Santi: "Más textura e imperfecciones en el humo, no recortar los circulos… distintos
+  grises y un pequeño destello")*: coliflor de bultos abollados (`abollado`), sombreado con la luz y pliegues, sólo
+  grises, que se deshace de los bordes para adentro con trama. Primero parecían "burbujas grises"; quedó en la tercera
+  vuelta *(Santi: "dejalo así, se ve y se siente bien")*. También cuando te explota en la mano.
+- ✅ **Las rocas que se leen como rocas**, y el mojón con tres variantes más (grande, partida, baja).
+- ✅ **Todo obstáculo, a veces dado vuelta** *(Santi: "que todos los obstáculos tengan su copia y pegada al revés")*: fijo
+  por lugar (`espejoDe`). La luz y la sombra quedan espejadas.
+- ✅ **El tronco más largo y seco** *(Santi: "que parezca un tronco del algarrobo")*: 58 puntos, corteza gris y marrón,
+  rajaduras largas y desparejas, raíces y punta astillada. 🔁 La primera vuelta parecía un caño a rayas.
+- ✅ **Recargar bala por bala** *(Santi: "que apriete varias veces R, pero cada arma tiene su tiempo para meter una
+  bala")*: cada [R] mete una; las demás quedan en fila; tirar corta la fila; sin balas el clic hace clic y no recarga
+  solo. `CAMPO.recarga.porBala`: Colt 0,7 s, Winchester 0,6, escopeta 0,35, Smith 0,25 (el orden lo eligió Santi).
+  Sólo en el campo.
+- ✅ **Los choques del campo**: a pie y al paso te deslizas por el borde (se prueba girando de a poco hasta ±83°); a
+  caballo despacio ya no atraviesas; la roca, el tronco y el mojón chocan con lo que mide su dibujo (`huellaDe`); los
+  escopeteros y acampados a pie se meten en las matas, como James.
+- ✅ **La mira muestra la cadencia** *(Santi: "al disparar debería agrandarse el puntero para mostrar la cadencia de tiro
+  del arma, esté con click derecho o no")*: dos puntos más grandes dibujados a mano (`PUNTO_GRANDE`, `PUNTO_MAYOR`,
+  `entities/estiloNuevo/mira.js`); crece con el tiro y vuelve a su tamaño cuando el arma está lista; los paréntesis de
+  la escopeta se abren y se cierran. Sólo en el campo (parámetro `abre`).
+
+⚠️ Sin probar: la mira con el Winchester y el Smith, con mouse de verdad; los guardias metiéndose en las matas; los
+obstáculos dados vuelta en el galope y la huida.
+⏭️ Sigue: pasar al tren lo del tiroteo del campo (recarga bala por bala, la mira con cadencia) — con plan primero.
+
 ---
 
 ## Pendientes del concepto original (sin fase asignada todavía)

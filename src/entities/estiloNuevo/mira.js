@@ -28,6 +28,31 @@ const PUNTO_CHICO = [
   'oxo',
   '.o.',
 ];
+/**
+ * 🔫 Los puntos más grandes: la mira abierta después de un tiro *(2026-11-29, Santi: "al disparar debería agrandarse el
+ * puntero para mostrar la cadencia de tiro del arma, esté con click derecho o no")*.
+ */
+const PUNTO_GRANDE = [
+  '..ooo..',
+  '.oxxxo.',
+  'oxxxxxo',
+  'oxxxxxo',
+  'oxxxxxo',
+  '.oxxxo.',
+  '..ooo..',
+];
+const PUNTO_MAYOR = [
+  '...ooo...',
+  '.ooxxxoo.',
+  '.oxxxxxo.',
+  'oxxxxxxxo',
+  'oxxxxxxxo',
+  'oxxxxxxxo',
+  '.oxxxxxo.',
+  '.ooxxxoo.',
+  '...ooo...',
+];
+const PUNTOS = [PUNTO_CHICO, PUNTO, PUNTO_GRANDE, PUNTO_MAYOR];
 /** El paréntesis de la escopeta, el de la izquierda (el de la derecha es el mismo, dado vuelta). */
 const PARENTESIS = [
   '..oo',
@@ -43,9 +68,11 @@ const PARENTESIS = [
 
 /**
  * `apuntado`: de 0 a 1 (el clic derecho); pasada la mitad, la mira cerrada. `escopeta`: los paréntesis. `bloqueada`:
- * el relleno en rojo, cuando el gatillo no va a hacer nada (recargando, escondido, tumbado).
+ * el relleno en rojo, cuando el gatillo no va a hacer nada (recargando, escondido, tumbado). `abre`: de 0 a 1, cuánto
+ * falta para poder volver a tirar (1 recién disparado): la mira crece de golpe con el tiro y se achica a su tamaño justo
+ * cuando el arma está lista. Así se ve la cadencia de cada arma, apuntando o no.
  */
-export function dibujarMira(r, x, y, { apuntado = 0, escopeta = false, bloqueada = false } = {}) {
+export function dibujarMira(r, x, y, { apuntado = 0, escopeta = false, bloqueada = false, abre = 0 } = {}) {
   const ctx = r.ctx, T = ctx.getTransform(), k = CONFIG.estilo.punto, M = CONFIG.mira;
   const cx = Math.floor((T.a * x + T.c * y + T.e) / k), cy = Math.floor((T.b * x + T.d * y + T.f) / k);
   const cerrada = apuntado > 0.5;
@@ -62,11 +89,12 @@ export function dibujarMira(r, x, y, { apuntado = 0, escopeta = false, bloqueada
     }
   });
   if (escopeta) {
-    const s = cerrada ? M.escopetaApuntando : M.escopeta, w = PARENTESIS[0].length, h = PARENTESIS.length;
+    const s = (cerrada ? M.escopetaApuntando : M.escopeta) + Math.ceil(abre * 4 - 1e-6), w = PARENTESIS[0].length, h = PARENTESIS.length;
     pintar(PARENTESIS, cx - s - (w - 1), cy - (h >> 1), false);
     pintar(PARENTESIS, cx + s, cy - (h >> 1), true);
   } else {
-    const m = cerrada ? PUNTO_CHICO : PUNTO, h = m.length;
+    // (Dos escalones más grande, recién disparado; uno, a la mitad; el suyo, cuando está listo.)
+    const m = PUNTOS[Math.min(PUNTOS.length - 1, (cerrada ? 0 : 1) + Math.ceil(abre * 2 - 1e-6))], h = m.length;
     pintar(m, cx - (h >> 1), cy - (h >> 1), false);
   }
   ctx.restore();

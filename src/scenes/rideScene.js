@@ -314,9 +314,10 @@ export function createRideScene(services) {
   /**
    * SEMBRAR EL DESIERTO.
    *
-   * *(Santi: "galopar esquivando cactus, rocas y pequeños montículos de arena")*
+   * *(Santi: "galopar esquivando cactus, rocas y pequeños montículos de arena")* 🔁 Los montículos los sacó del
+   * juego el 2026-11-29.
    *
-   * Cuatro tipos, no dos. Los cactus y los montículos son tipos nuevos del
+   * Tres tipos, no dos. Los cactus son un tipo nuevo del
    * MISMO sistema que ya existía (mismo radio, mismo frenado, misma lista): lo
    * único que cambia es cómo se dibujan. No hacía falta un sistema aparte para
    * que el desierto se vea variado.
@@ -331,7 +332,7 @@ export function createRideScene(services) {
    */
   function sembrarObstaculos() {
     const lista = [];
-    const tipos = ['roca', 'arbusto', 'cactus', 'monticulo'];
+    const tipos = ['roca', 'arbusto', 'cactus'];
     for (let px = x - 100; px < largoTren + 200; px += A.obstaculoCada) {
       const ox = px + rng.range(-30, 30);
       let oy = train.map.height + rng.range(A.carrilCerca + 4, A.carrilLejos - 6);
@@ -412,7 +413,7 @@ export function createRideScene(services) {
    * objetos reusados, así que la cantidad en memoria no cambia nunca.
    */
   function reciclarObstaculos() {
-    const tipos = ['roca', 'arbusto', 'cactus', 'monticulo'];
+    const tipos = ['roca', 'arbusto', 'cactus'];
     // (🌳 Los algarrobos no: están una sola vez.)
     const salto = A.obstaculoCada * obstaculos.filter((ob) => !ob.fijo).length;
     for (const ob of obstaculos) {

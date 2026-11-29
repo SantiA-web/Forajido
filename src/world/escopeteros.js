@@ -12,8 +12,9 @@
  *     lado de la carreta, de espaldas a ti, y se cubre detrás —o detrás de una piedra cercana, si le conviene más—.
  *     Agachado no lo ves ni le pegas; se asoma un rato para tirar (ahí sí). Si te mueves alrededor, cambia de lado.
  *     Recarga sólo a cubierto.
- *  4. Muere con dos tiros (los de cualquier arma tuya: `danio.aGuardia` por bala, por el factor del arma), como los
- *     guardias del tren.
+ *  4. Tiene 100 de vida y cada bala le saca lo del tren según dónde pega (cabeza, torso, piernas; `danioEnColumna` en
+ *     world/cuerpos.js) *(Santi, 2026-11-28: "Todo el mundo debería tener 100 de vida y ser igual al sistema que ya hay
+ *     en el tren")*. 🔁 Antes, 50 fijos por bala.
  *
  * SUS BALAS valen lo mismo que las tuyas *(memoria: "lo que choca o golpea vale igual para guardias y jugador")*: la
  * lona las para siempre; la madera, si el que tira está a pie y tú estás agachado detrás (si estás parado, se te ve
@@ -25,7 +26,7 @@
 import { dibujarPersona, tendidoNuevo, dibujarAviso } from '../entities/figura.js';
 import { aspectoDe } from '../entities/estiloNuevo/gente.js';
 import { ARMAS_GUARDIA } from '../data/armasGuardia.js';
-import { columnaDe, tocaCuerpo, enCuerpo } from './cuerpos.js';
+import { columnaDe, tocaCuerpo, enCuerpo, danioEnColumna } from './cuerpos.js';
 
 /**
  * `carretas` (world/carretas.js), `C` (CAMPO.carretas), `PROF`, `audio`, `decir`, `T` (TC.carreta),
@@ -33,7 +34,7 @@ import { columnaDe, tocaCuerpo, enCuerpo } from './cuerpos.js';
  * `herirJames(puntos, perdigon)`: le pega a James. `piedra(x0, y0, x1, y1, bala)`: si una piedra corta ese tiro;
  * `rocas(x0, y0, x1, y1)`: las piedras en ese rectángulo; `libre(x, y)`: si se puede estar ahí (los pies en y + 7).
  */
-export function crearEscopeteros({ carretas, C, PROF, audio, decir, T, james, herirJames, hoy = () => 0, piedra = () => null, rocas = () => [], libre = () => true }) {
+export function crearEscopeteros({ carretas, C, PROF, audio, decir, T, james, herirJames, hoy = () => 0, piedra = () => null, rocas = () => [], libre = () => true, baja = null }) {
   const G = C.guardias, M = carretas.POR_METRO;
   /** Lo de cada uno mientras se lo ve (no se guarda; muerto, sí: en el estado de la carreta, `esc`). */
   const gente = {};
@@ -55,7 +56,7 @@ export function crearEscopeteros({ carretas, C, PROF, audio, decir, T, james, he
   const lleva = (c) => G.activa && G.escopetero.en.includes(c.tipo);
 
   /** Hasta dónde llega cada arma en el campo, en unidades (`alcance` por `alcancePor`: la escopeta, más). */
-  const alcanceDe = (arma) => ARMAS_GUARDIA[arma].alcance * G.alcance * ((G.alcancePor || {})[arma] || 1);
+  const alcanceDe = (arma) => (ARMAS_GUARDIA[arma].alcance ?? G.alcanceSinDato) * G.alcance * ((G.alcancePor || {})[arma] || 1);
 
   /** Un número de 0 a 1 fijo para cada viaje (para sortear su arma). */
   const suerte = (id) => { let h = 7; for (const ch of String(id)) h = Math.imul(h ^ ch.charCodeAt(0), 2654435761); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
@@ -630,7 +631,7 @@ export function crearEscopeteros({ carretas, C, PROF, audio, decir, T, james, he
     e.balas -= 1;
     e.tiros = (e.tiros || 0) + 1;
     if (e.balas <= 0 && !e.bajado) recargar(e, A);   // (a pie, recarga recién a cubierto)
-    soltar(p, Math.atan2(yo.pecho - p.y, yo.x - p.x), e.arma, { aPie: !!e.bajado, de: e.bajado ? null : c.id, punteria: G.punteria[e.arma] });
+    soltar(p, Math.atan2(yo.pecho - p.y, yo.x - p.x), e.arma, { aPie: !!e.bajado, de: e.bajado ? null : c.id, punteria: G.punteria[e.arma], pies: e.bajado ? { x: e.bajado.x, y: e.bajado.y } : null });
   }
 
   /**
@@ -638,16 +639,18 @@ export function crearEscopeteros({ carretas, C, PROF, audio, decir, T, james, he
    * a pie (la madera te cubre si estás agachado); `de`: la carreta en que va sentado (no la cuenta); `punteria`: cuánto
    * se le abre la bala (la escopeta, su abanico). También la usa la escolta (world/escolta.js).
    */
-  function soltar(p, hacia, armaId, { aPie = false, de = null, punteria = 0.05 } = {}) {
+  // (🔁 Juez: `pies`, los pies del que tira —la cobertura baja se mide desde ahí, como la tuya—; si no, el pecho.)
+  function soltar(p, hacia, armaId, { aPie = false, de = null, punteria = 0.05, pies = null } = {}) {
     const A = ARMAS_GUARDIA[armaId];
     audio.play(A.perdigones ? 'escopetazo' : 'rifleGuardia');
     // (🪨 `sx`, `sy`, `largo`, `alto`: para la piedra —ver `piedraEnElTiro` en scenes/campoScene.js—: siempre te tiran a ti.)
     const J = james(), largo = Math.hypot(J.x - p.x, J.pecho - p.y);
-    const sale = (a, danio, perdigon) => balas.push({ x: p.x, y: p.y, vx: Math.cos(a) * A.velocidadBala, vy: Math.sin(a) * A.velocidadBala, recorrido: 0, alcance: alcanceDe(armaId), danio, perdigon, aPie, de, sx: p.x, sy: p.y, largo, alto: !aPie });
+    // (`factor`: lo que pega cada perdigón; cuánto te saca lo decide `danioEnColumna` al llegar, como en el tren.)
+    const sale = (a, factor, perdigon) => balas.push({ x: p.x, y: p.y, vx: Math.cos(a) * A.velocidadBala, vy: Math.sin(a) * A.velocidadBala, recorrido: 0, alcance: alcanceDe(armaId), factor, perdigon, aPie, de, sx: p.x, sy: p.y, px: pies ? pies.x : p.x, py: pies ? pies.y : p.y, largo, alto: !aPie });
     if (A.perdigones) {
       const id = ++perdigonId, medio = A.abanico / 2;
-      for (let i = 0; i < A.perdigones; i++) sale(hacia + (i / (A.perdigones - 1) - 0.5) * 2 * medio + (Math.random() - 0.5) * medio / A.perdigones, G.danio.aJames * (A.factorPerdigon || 1), id);
-    } else sale(hacia + (Math.random() - 0.5) * 2 * punteria, G.danio.aJames, null);
+      for (let i = 0; i < A.perdigones; i++) sale(hacia + (i / (A.perdigones - 1) - 0.5) * 2 * medio + (Math.random() - 0.5) * medio / A.perdigones, A.factorPerdigon || 1, id);
+    } else sale(hacia + (Math.random() - 0.5) * 2 * punteria, 1, null);
   }
 
   function moverBalas(dt) {
@@ -666,7 +669,12 @@ export function crearEscopeteros({ carretas, C, PROF, audio, decir, T, james, he
       // igual para todos)*. 🔁 Antes, sólo si tú estabas agachado: él te pegaba a través de la carreta y tú a él no.
       const t = carretas.tela(x0, y0, hx, hy, b.aPie, b.de);
       if (t) { b.fin = true; audio.play('hitWall'); continue; }
-      if (pega) { b.fin = true; herirJames(b.danio, b.perdigon); }
+      // (🛡️ La cobertura baja delante tuyo, como al guardia: ver `bajaDelante` en campoScene. Montado, por encima.)
+      if (pega) {
+        b.fin = true;
+        const r = danioEnColumna({ deJugador: false, lejos: b.recorrido / b.alcance, factor: b.factor, baja: baja && b.aPie ? (col) => baja(b.px, b.py, col) : null }, yo.columna, 'jugador');
+        if (r.tapada) audio.play('hitWall'); else herirJames(r.puntos, b.perdigon);
+      }
       else if (pi) { b.fin = true; audio.play('hitWall'); }
     }
     balas = balas.filter((b) => !b.fin);
@@ -710,13 +718,18 @@ export function crearEscopeteros({ carretas, C, PROF, audio, decir, T, james, he
   }
 
   /** Le pega una bala tuya al escopetero de `c`: 'escopetero', o 'muerto' si lo mató. */
-  function herir(c, fuerza) {
+  /** `golpe`: el de tu bala (ver `danioEnColumna`, world/cuerpos.js). */
+  function herir(c, golpe) {
     const e = de(c);
+    const col = cuerpo(c, e) || (e.bajado ? columnaDe(e.bajado.x, e.bajado.y, 'agachado', G.columna, M) : null);
     alertar(c);
     // (🔁 Herido no se queda pensando: se tira detrás de la carreta casi ya. Antes esperaba la reacción entera sentado, y
     // el segundo tiro de lejos lo mataba.)
     e.reaccion = Math.min(e.reaccion, 0.2);
-    e.vida -= G.danio.aGuardia * fuerza;
+    const r = danioEnColumna(golpe, col, 'guardia');
+    // (🛡️ Pegó en la cobertura baja de delante: se asusta igual, pero no lo lastima.)
+    if (r.tapada) return 'madera';
+    e.vida -= r.puntos;
     if (e.vida > 0) {
       // (🔁 Herido a pie, a cubierto ya, y espera más antes de volver a asomarse. Antes seguía asomado con su ráfaga.)
       if (e.bajado && !e.vuelve) { acosar(e); e.flanquea = false; e.plan = 'cubrirse'; e.meta = reparo(c, e, james()); e.heridoEspera = G.pie.herido; }
@@ -799,8 +812,22 @@ export function crearEscopeteros({ carretas, C, PROF, audio, decir, T, james, he
     r.ctx.stroke();
   }
 
+  /** 🧨 Los escopeteros de ahora y dónde tienen los pies (para la explosión): [{ c, x, y, agachado }]. */
+  function objetivos() {
+    const out = [];
+    if (!G.activa) return out;
+    for (const c of carretas.activas) {
+      if (!tiene(c)) continue;
+      const e = de(c), col = cuerpo(c, e) || (e.bajado ? columnaDe(e.bajado.x, e.bajado.y, 'agachado', G.columna, M) : null);
+      // (🔁 Juez: sentado, desde su asiento —no del medio de la carreta— y `sentado`: su carreta no lo tapa.)
+      const S = e.bajado ? null : asiento(c);
+      if (col) out.push({ c, x: e.bajado ? e.bajado.x : S.x, y: e.bajado ? e.bajado.y : S.y, agachado: !!(e.bajado && e.oculto), sentado: !e.bajado });
+    }
+    return out;
+  }
   return {
-    tiene, lleva, alertar, alcance, oirTiro, actualizar, toca, apuntado, cubrir, loVe, subir, volver, vivo, herir, dibujarSentado, cosas, dibujarBalas, soltar,
+    objetivos,
+    tiene, lleva, alertar, alcance, alcanceDe, oirTiro, actualizar, toca, apuntado, cubrir, loVe, subir, volver, vivo, herir, dibujarSentado, cosas, dibujarBalas, soltar,
     reiniciar() { balas = []; for (const k of Object.keys(gente)) delete gente[k]; quieto = 0; quietoEn = null; },
     /** Para probar desde la consola. */
     get gente() { return gente; }, get balas() { return balas; }, aCubierto, tiroLimpio, detras,

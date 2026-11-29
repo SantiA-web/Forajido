@@ -45,7 +45,7 @@ const entre = ([a, b], u) => Math.round(a + (b - a) * u);
  * `carretas` (world/carretas.js), `C` (CAMPO.carretas), `PROF`, `g()` (gameState), `decir`, `menu`, `TC` (los textos
  * del campo), `audio`, `subirFama` (systems/historia.js), `james()` y `herirJames()` (ver world/escopeteros.js).
  */
-export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audio, subirFama, james, herirJames, galope, libre, pueblos = () => [], piedra = () => null, rocas = () => [] }) {
+export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audio, subirFama, james, herirJames, galope, libre, pueblos = () => [], piedra = () => null, rocas = () => [], baja = null, pierde = 0.5 }) {
   const A = C.asalto, M = carretas.POR_METRO, T = TC.carreta;
   /** El asalto de ahora: { id, fase: 'apunta' | 'frenada', t, suelta, tomoPlata, tomoCarga, tomoCofre, testigos, mato, bajado, forzando }. */
   let asalto = null;
@@ -92,18 +92,24 @@ export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audi
   const lejos = (c, yo) => Math.hypot(c.x - yo.x, (c.y - yo.y) / PROF) / M;
 
   const hoy = () => (g().tiempo ? g().tiempo.dia : 0);
-  const escopeteros = crearEscopeteros({ carretas, C, PROF, audio, decir, T, james, herirJames, hoy, piedra, rocas, libre });
+  // (Los escopeteros van a pie: a las matas se meten, como James.)
+  const escopeteros = crearEscopeteros({ carretas, C, PROF, audio, decir, T, james, herirJames, hoy, piedra, rocas, libre: (x, y) => libre(x, y, true), baja });
   /** 🐎 La escolta a caballo (la de la mina; world/escolta.js). */
   const escolta = crearEscolta({ carretas, C, PROF, audio, james, escopeteros, galope, libre, hoy });
 
   /** Lo que lleva cada viaje: siempre lo mismo para el mismo viaje. */
   function botinDe(c) {
     const B = A.botin[claveDe(c)] || A.botin[c.tipo] || A.botin.carga;
+    // 🧨 (Volada con dinamita: se pierde la mitad de la carga —`dinamita.pierde`—. La plata del conductor —en el
+    // bolsillo— y el cofre o la caja del correo —de hierro—, enteros. *Santi: "la carreta debería destruirse? Piensa en la
+    // coherencia pero también en lo costoso que sería que no esté más"*.)
+    const k = (estados()[c.id] || {}).destrozada ? 1 - pierde : 1;
+    const bultos = Array.from({ length: B.bultos || 0 }, (_, i) => entre(B.valor, hash(c.id, 10 + i)));
     return {
       mineral: !!B.mineral,
       plata: entre(B.plata, hash(c.id, 1)),
-      comida: B.comida || 0,
-      bultos: Array.from({ length: B.bultos || 0 }, (_, i) => entre(B.valor, hash(c.id, 10 + i))),
+      comida: Math.floor((B.comida || 0) * k),
+      bultos: bultos.slice(0, Math.ceil(bultos.length * k)),
       // (el cofre de la paga: sólo yendo a la mina)
       // (el cofre de la paga yendo a la mina; la caja del correo de la diligencia)
       cofre: B.cofre && (c.dibujo === 'minaIda' || c.tipo === 'diligencia') ? entre(B.cofre, hash(c.id, 3)) : 0,
@@ -256,7 +262,7 @@ export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audi
       const E = estados()[c.id];
       // 🔁 (Ya no pide que ande: parada porque le cortaste el camino, o de noche, también se le apunta. Revisión:
       // cortarle el paso y apuntarle no hacía nada.)
-      if (E && (E.robada || E.muerto)) continue;
+      if (E && (E.robada || E.muerto || E.destrozada)) continue;
       // (🔁 Le apuntas pero estás lejos: te lo dice, una vez cada tanto.)
       if (lejos(c, yo) >= A.frena.metros && lejos(c, yo) < A.frena.metros * 2.5 && apuntaA(c, mira)) {
         if (!(reloj - (gritos.lejos ?? -1e9) < 4)) { gritos.lejos = reloj; decir(T.muyLejos, 2); }
@@ -391,7 +397,7 @@ export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audi
     for (const c of actual ? [actual, ...carretas.activas.filter((o) => o !== actual)] : carretas.activas) {
       const E = estados()[c.id] || {};
       if (E.robada) continue;
-      if (!(frenadaPorTi(c) || E.muerto)) continue;
+      if (!(frenadaPorTi(c) || E.muerto || E.destrozada)) continue;
       if (lejos(c, yo) < A.usarA) return c;
     }
     return null;
@@ -417,7 +423,7 @@ export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audi
       o.push({ id: 'irse', texto: vivo ? T.opciones.irse : T.opciones.irseMuerto });
       return o;
     };
-    const cuerpo = !vivo ? T.cuerpoMuerto : c.tipo === 'diligencia' ? T.cuerpoDiligencia : b.cofre && !asalto.tomoCofre ? T.cuerpoMina : T.cuerpo;
+    const cuerpo = E.destrozada ? T.cuerpoDestrozada : !vivo ? T.cuerpoMuerto : c.tipo === 'diligencia' ? T.cuerpoDiligencia : b.cofre && !asalto.tomoCofre ? T.cuerpoMina : T.cuerpo;
     const abrir = () => menu.abrir(T.titulo[c.tipo] || T.titulo.carga, opciones(), elegir, cuerpo);
     const elegir = (op) => {
       if (op === 'irse') { terminar(); return false; }
@@ -473,7 +479,50 @@ export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audi
    * `apuntadoA` (ver `apuntado`): a quién le apuntabas al disparar: si la bala cruza la carreta de él, le pega, que se ve
    * delante de ella. Detrás de la lona (la de colonos yendo hacia el fondo) no se lo alcanza.
    */
-  function bala(x0, y0, x1, y1, apuntadoA, aPie = false, fuerza = 1) {
+  /**
+   * 🧨 Lo que le hace un golpe a quien le tocó (`mejor`: { conductor } | { esc } | { jinete } | { pasajero } |
+   * { volvia, id }): lo mismo con una bala que con la explosión (que trae `golpe.puntos`). null si no era nadie.
+   */
+  function golpearA(mejor, golpe) {
+    if (mejor && mejor.conductor) { matar(mejor.conductor); return 'conductor'; }
+    if (mejor && mejor.esc) { amenazar(mejor.esc, true); return trasEscopetero(escopeteros.herir(mejor.esc, golpe), mejor.esc); }
+    if (mejor && mejor.jinete) {
+      amenazar(buscar(mejor.jinete.id), true);
+      const j = escolta.herir(mejor.jinete.id, mejor.jinete.j, golpe);
+      if (j.que === 'muerto') cuentaGuardia(j.id, T.jinete);
+      return j.que;
+    }
+    // 🧳 Los pasajeros bajados: la bala les pega como a cualquiera *(memoria: lo que golpea vale igual para todos;
+    // Santi: "hacé los arreglos")*. Un civil muerto: como matar al conductor, en las cuentas.
+    // (🚶 Un pasajero que volvía a subir: un civil muerto, contado ahí mismo, como el conductor de otra carreta.)
+    if (mejor && mejor.volvia) {
+      const p = mejor.volvia, c = buscar(mejor.id), Ep = estadoDe(mejor.id), K = A.cuentas, G = g();
+      p.muerto = true;
+      (Ep.pasajerosMuertos || (Ep.pasajerosMuertos = [])).push({ i: p.i, x: p.x, y: p.y });
+      if (c) { escopeteros.alertar(c); escolta.alertar(c.id); }
+      // (Testigos: siempre —el cochero, los otros pasajeros—.)
+      G.honor = (G.honor || 0) + K.matar.honor;
+      G.bounty = (G.bounty || 0) + K.matar.recompensa; subirFama(G, K.matar.fama, { conRecompensa: false });
+      decir(T.matastePasajero + ' ' + T.cuentas({ recompensa: K.matar.recompensa, fama: K.matar.fama, honor: K.matar.honor, testigo: true }), 4.5);
+      return 'conductor';
+    }
+    if (mejor && mejor.pasajero) {
+      const p = mejor.pasajero;
+      p.muerto = true;
+      // (🔁 Queda anotado en la carreta: no resucita si la vuelves a frenar, y su cuerpo queda.)
+      const Ep = estadoDe(asalto.id);
+      (Ep.pasajerosMuertos || (Ep.pasajerosMuertos = [])).push({ i: p.i, x: p.x, y: p.y });
+      asalto.civiles = (asalto.civiles || 0) + 1;
+      const c = buscar(asalto.id);
+      if (c) { escopeteros.alertar(c); escolta.alertar(c.id); }
+      decir(T.matastePasajero, 3);
+      return 'conductor';
+    }
+    return null;
+  }
+
+  // (`golpe`: el de tu bala —dónde estaba la mira, cuánto apuntaste, cuánto recorrió—: ver `danioEnColumna`, world/cuerpos.js.)
+  function bala(x0, y0, x1, y1, apuntadoA, aPie = false, golpe = { deJugador: true }) {
     if (!A.activa) return null;
     /**
      * 🧺 Si la lona queda entre tu bala y el que le iba a pegar (en el punto `u` del tramo) *(Santi, 2026-11-26: "arreglá
@@ -517,40 +566,7 @@ export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audi
     const jin = escolta.toca(x0, y0, x1, y1);
     // (Un jinete detrás de una carreta con lona: la para la lona. La madera no: va más alto.)
     if (jin) { const t = carretas.tela(x0, y0, x0 + (x1 - x0) * jin.u, y0 + (y1 - y0) * jin.u, false, null); if (!(t && t.que === 'tela')) ver(jin.u, { jinete: jin }); }
-    if (mejor && mejor.conductor) { matar(mejor.conductor); return 'conductor'; }
-    if (mejor && mejor.esc) { amenazar(mejor.esc, true); return trasEscopetero(escopeteros.herir(mejor.esc, fuerza), mejor.esc); }
-    if (mejor && mejor.jinete) {
-      amenazar(buscar(mejor.jinete.id), true);
-      const j = escolta.herir(mejor.jinete.id, mejor.jinete.j, fuerza);
-      if (j.que === 'muerto') cuentaGuardia(j.id, T.jinete);
-      return j.que;
-    }
-    // 🧳 Los pasajeros bajados: la bala les pega como a cualquiera *(memoria: lo que golpea vale igual para todos;
-    // Santi: "hacé los arreglos")*. Un civil muerto: como matar al conductor, en las cuentas.
-    // (🚶 Un pasajero que volvía a subir: un civil muerto, contado ahí mismo, como el conductor de otra carreta.)
-    if (mejor && mejor.volvia) {
-      const p = mejor.volvia, c = buscar(mejor.id), Ep = estadoDe(mejor.id), K = A.cuentas, G = g();
-      p.muerto = true;
-      (Ep.pasajerosMuertos || (Ep.pasajerosMuertos = [])).push({ i: p.i, x: p.x, y: p.y });
-      if (c) { escopeteros.alertar(c); escolta.alertar(c.id); }
-      // (Testigos: siempre —el cochero, los otros pasajeros—.)
-      G.honor = (G.honor || 0) + K.matar.honor;
-      G.bounty = (G.bounty || 0) + K.matar.recompensa; subirFama(G, K.matar.fama, { conRecompensa: false });
-      decir(T.matastePasajero + ' ' + T.cuentas({ recompensa: K.matar.recompensa, fama: K.matar.fama, honor: K.matar.honor, testigo: true }), 4.5);
-      return 'conductor';
-    }
-    if (mejor && mejor.pasajero) {
-      const p = mejor.pasajero;
-      p.muerto = true;
-      // (🔁 Queda anotado en la carreta: no resucita si la vuelves a frenar, y su cuerpo queda.)
-      const Ep = estadoDe(asalto.id);
-      (Ep.pasajerosMuertos || (Ep.pasajerosMuertos = [])).push({ i: p.i, x: p.x, y: p.y });
-      asalto.civiles = (asalto.civiles || 0) + 1;
-      const c = buscar(asalto.id);
-      if (c) { escopeteros.alertar(c); escolta.alertar(c.id); }
-      decir(T.matastePasajero, 3);
-      return 'conductor';
-    }
+    if (mejor) { const r = golpearA(mejor, golpe); if (r) return r; }
     const t = carretas.tela(x0, y0, x1, y1, aPie);
     if (!t) return null;
     const c = t.c, E = estados()[c.id];
@@ -562,7 +578,7 @@ export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audi
     const laLona = t.que === 'tela' && detrasDelPescante(c);
     if (apuntadoA === c.id && !(E && E.muerto) && !tapado(c) && !escondido(c) && !laLona) { matar(c); return 'conductor'; }
     const e0 = escopeteros.gente[c.id];
-    if (apuntadoA === 'e|' + c.id && escopeteros.tiene(c) && !(e0 && (e0.bajado || e0.oculto)) && !laLona) return trasEscopetero(escopeteros.herir(c, fuerza), c);
+    if (apuntadoA === 'e|' + c.id && escopeteros.tiene(c) && !(e0 && (e0.bajado || e0.oculto)) && !laLona) return trasEscopetero(escopeteros.herir(c, golpe), c);
     return t.que;
   }
 
@@ -649,7 +665,7 @@ export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audi
     E.muerto = true; E.s = c.s; E.d = carretas.desvio(c.id);
     escopeteros.alertar(c); escolta.alertar(c.id);
     const K = A.cuentas, G = g();
-    const testigo = escopeteros.vivo(c) || escolta.vivos(c) || c.tipo === 'diligencia' ||
+    const testigo = escopeteros.vivo(c) || escolta.vivos(c) || (c.tipo === 'diligencia' && dePasajeros(c, botinDe(c)).n > 0) ||
       carretas.activas.some((o) => o.id !== c.id && !(estados()[o.id] || {}).muerto && Math.hypot(o.x - c.x, (o.y - c.y) / PROF) < K.testigoA * M);
     G.honor = (G.honor || 0) + K.matar.honor;
     if (testigo) { G.bounty = (G.bounty || 0) + K.matar.recompensa; subirFama(G, K.matar.fama, { conRecompensa: false }); }
@@ -693,7 +709,8 @@ export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audi
     const E = estadoDe(a.id), K = A.cuentas, c = buscar(a.id);
     const robo = !!(a.tomoPlata || a.tomoCarga || a.tomoCofre || a.tomoPasajeros), vivo = !E.muerto, escopetero = escopeteros.vivo(c) || escolta.vivos(c);
     // (Los pasajeros: los que quedaron vivos, si bajaron; si no bajaron, los de adentro de la diligencia.)
-    const pasajeros = a.pasajeros ? a.pasajeros.some((p) => !p.muerto) : !!(c && c.tipo === 'diligencia');
+    // (🔁 Juez: los de adentro, si siguen vivos: volada la diligencia, no queda ninguno que haya visto nada.)
+    const pasajeros = a.pasajeros ? a.pasajeros.some((p) => !p.muerto) : !!(c && c.tipo === 'diligencia' && dePasajeros(c, botinDe(c)).n > 0);
     const testigo = vivo || a.testigos || escopetero || pasajeros;
     if (robo || a.mato) E.robada = robo || E.robada;
     let recompensa = 0, fama = 0, honor = 0;
@@ -706,7 +723,9 @@ export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audi
     G.honor = (G.honor || 0) + honor;
     // (🚶 Vuelven caminando: él a su asiento, ellos a la puerta; la carreta sigue —asustada— cuando están todos arriba.)
     const quedan = (a.pasajeros || []).filter((p) => !p.muerto);
-    if (c && a.fase === 'frenada' && ((vivo && a.bajado) || quedan.length)) {
+    // (🧨 Volada, no hay a dónde volver: los que quedaron vivos se quedan a pie.)
+    if (E.destrozada) { /* nada */ }
+    else if (c && a.fase === 'frenada' && ((vivo && a.bajado) || quedan.length)) {
       const S = asientoDe(c), p0 = quedan[0], b = vivo && a.bajado ? a.bajado : p0 || a.bajado || S;
       const lado = Math.sign(-c.dy * (b.x - c.x) + c.dx * (b.y - c.y) / PROF) || 1;
       volviendo[a.id] = { lado, cond: vivo && a.bajado ? { x: a.bajado.x, y: a.bajado.y, fase: 0, mira: 0 } : null,
@@ -761,7 +780,7 @@ export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audi
     for (const id in volviendo) {
       const V = volviendo[id];
       const caminando = (p, ent) => ({ y: p.y, draw: () => dibujarPersona(r, { tipo: 'pasajero', x: p.x, pies: p.y, angulo: p.mira, interior: true, luz: noche ? -1 : 0,
-        fase: p.fase / 4, modo: 'caminar', nuevo: { arma: null, funda: false, aspecto: aspectoDe(ent, 'pasajero'), piernas: 'quieto' } }) });
+        fase: p.fase / 4, modo: 'caminar', nuevo: { arma: null, funda: false, aspecto: aspectoDe(ent, 'pasajero') } }) });
       if (V.cond && enVista(V.cond.x, V.cond.y)) out.push(caminando(V.cond, conductores[id] || (conductores[id] = {})));
       for (const p of V.pasajeros) if (!p.adentro && !p.muerto && enVista(p.x, p.y)) out.push(caminando(p, p.ent));
     }
@@ -782,7 +801,7 @@ export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audi
       } else if (b && escondido(c) && enVista(b.x, b.y)) {
         const P = defensas[c.id].cond;
         out.push({ y: b.y, draw: () => dibujarPersona(r, { tipo: 'pasajero', x: b.x, pies: b.y, angulo: P.mira ?? Math.PI / 2, interior: true, luz: noche ? -1 : 0,
-          fase: P.camina ? P.fase / 4 : null, modo: 'caminar', nuevo: { arma: null, funda: false, aspecto, piernas: P.camina ? 'quieto' : 'agachado' } }) });
+          fase: P.camina ? P.fase / 4 : null, modo: 'caminar', nuevo: { arma: null, funda: false, aspecto, ...(P.camina ? {} : { piernas: 'agachado' }) } }) });
       } else if (b && !(volviendo[c.id] && volviendo[c.id].cond) && enVista(b.x, b.y)) {
         out.push({ y: b.y, draw: () => dibujarPersona(r, { tipo: 'pasajero', x: b.x, pies: b.y, angulo: Math.atan2(yo.y - b.y, yo.x - b.x), interior: true, luz: noche ? -1 : 0,
           nuevo: { arma: null, funda: false, aspecto, piernas: 'quieto', brazos: 'arriba' } }) });
@@ -791,7 +810,90 @@ export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audi
     return out;
   }
 
+  /**
+   * 🧨 LA EXPLOSIÓN EN (x, y): a cada uno de las carretas (conductores, pasajeros, escopeteros, la escolta) lo que diga
+   * `danio(x, y, agachado)` —los puntos, ya con la distancia y la cobertura; ver `explotar` en campoScene—. Los civiles
+   * mueren con cualquier daño, como con una bala. Las carretas de cerca se asustan.
+   */
+  function explosion(x, y, danio) {
+    // (🔁 Juez: el conductor, donde está —bajado, o en su asiento—; sentado, su carreta no lo tapa. Antes se lo medía en
+    // el medio de la carreta: ella lo tapaba siempre, y bajado lejos moría igual.)
+    for (const c of carretas.activas) {
+      const E = estados()[c.id];
+      if (E && E.muerto) continue;
+      const b = bajadoDe(c), en = b || asientoDe(c);
+      if (danio(en.x, en.y, false, b ? null : c.id) > 0) golpearA({ conductor: c }, {});
+    }
+    if (asalto && asalto.pasajeros) for (const p of asalto.pasajeros) if (!p.muerto && danio(p.x, p.y, false) > 0) golpearA({ pasajero: p }, {});
+    for (const id in volviendo) for (const p of volviendo[id].pasajeros) if (!p.muerto && !p.adentro && danio(p.x, p.y, false) > 0) golpearA({ volvia: p, id }, {});
+    for (const o of escopeteros.objetivos()) { const puntos = danio(o.x, o.y, o.agachado, o.sentado ? o.c.id : null); if (puntos > 0) golpearA({ esc: o.c }, { puntos }); }
+    for (const o of escolta.objetivos()) { const puntos = danio(o.x, o.y, false); if (puntos > 0) golpearA({ jinete: o }, { puntos }); }
+    for (const c of carretas.activas) if (Math.hypot(c.x - x, (c.y - y) / PROF) < C.guardias.oye * M) amenazar(c);
+  }
+
+  /**
+   * 🧨 LAS CARRETAS QUE ROMPE LA EXPLOSIÓN EN (x, y): las que tienen su huella a menos de `radio`. Quedan hechas una
+   * pila donde estaban (ver `pintarCarretaRota`, world/restosCampo.js), con la mitad de la carga para llevarte. El
+   * conductor sentado y el escopetero sentado mueren; los pasajeros que iban adentro de la diligencia, también (como
+   * matar a un pasajero, en las cuentas). Los de afuera, según la explosión (`explosion`, que va después).
+   */
+  function romper(x, y, radio) {
+    const H = C.huella;
+    for (const c of [...carretas.activas]) {
+      const E = estadoDe(c.id);
+      if (E.destrozada) continue;
+      const ex = x - c.x, ey = (y - c.y) / PROF, l = Math.max(-H.atras * M, Math.min(H.adelante * M, ex * c.dx + ey * c.dy));
+      if (Math.hypot(ex - c.dx * l, ey - c.dy * l) - H.ancho * M > radio) continue;
+      destrozar(c);
+    }
+  }
+  function destrozar(c) {
+    const E = estadoDe(c.id), b = botinDe(c);
+    // (El que iba sentado arriba, muerto: cae al costado del pescante, del lado de la cámara.)
+    if (!E.muerto && !bajadoDe(c)) {
+      matar(c);
+      if (!E.caido) {
+        const S = asientoDe(c);
+        let px = -c.dy, py = c.dx;
+        if (py < -0.01 || (Math.abs(py) <= 0.01 && px < 0)) { px = -px; py = -py; }
+        E.caido = { x: S.x + px * A.conductor.caido * M * 1.6, y: S.y + py * A.conductor.caido * M * PROF * 1.6 };
+      }
+    }
+    const e0 = escopeteros.gente[c.id];
+    if (escopeteros.vivo(c) && !(e0 && (e0.bajado || e0.oculto))) golpearA({ esc: c }, { puntos: 100 });
+    E.s = c.s; E.d = carretas.desvio(c.id);
+    E.destrozada = { carga: b.cofre && c.tipo !== 'diligencia' ? 'cofre' : c.tipo === 'diligencia' ? 'correo' : b.mineral ? 'mineral' : b.comida ? 'sacos' : 'bultos' };
+    // 🧳 Los pasajeros que iban adentro (si no habían bajado).
+    // (🔁 Juez: todos los que estaban adentro —también los que ya habían vuelto a subir—; los de afuera, según la
+    // explosión.)
+    if (c.tipo === 'diligencia') {
+      const muertos = E.pasajerosMuertos || (E.pasajerosMuertos = []), K = A.cuentas, G = g();
+      const V = volviendo[c.id], fuera = new Set([
+        ...(asalto && asalto.id === c.id && asalto.pasajeros ? asalto.pasajeros.filter((p) => !p.muerto).map((p) => p.i) : []),
+        ...(V ? V.pasajeros.filter((p) => !p.muerto && !p.adentro).map((p) => p.i) : [])]);
+      let n = 0;
+      for (let i = 0; i < b.pasajeros; i++) {
+        if (muertos.some((m) => m.i === i) || fuera.has(i)) continue;
+        if (V) for (const p of V.pasajeros) if (p.i === i) p.muerto = true;
+        // (🔁 Tirados a lo largo de la carreta, uno de cada lado y hacia atrás: con un ángulo al azar quedaban
+        // amontonados encima del conductor.)
+        const lado = i % 2 ? -1 : 1, atras = -(1.2 + Math.floor(i / 2) * 2.2 + hash(c.id, 50 + i) * 0.6) * M, aLado = lado * 2.2 * M;
+        muertos.push({ i, x: c.x + c.dx * atras - c.dy * aLado, y: c.y + (c.dy * atras + c.dx * aLado) * PROF });
+        n++;
+      }
+      if (n) {
+        const testigo = escopeteros.vivo(c) || escolta.vivos(c);
+        G.honor = (G.honor || 0) + K.matar.honor * n;
+        if (testigo) { G.bounty = (G.bounty || 0) + K.matar.recompensa * n; subirFama(G, K.matar.fama * n, { conRecompensa: false }); }
+        decir(T.pasajerosAdentro(n, T.cuentas({ recompensa: testigo ? K.matar.recompensa * n : 0, fama: testigo ? K.matar.fama * n : 0, honor: K.matar.honor * n, testigo })), 4.5);
+      }
+    }
+    escopeteros.alertar(c); escolta.alertar(c.id);
+    decir(E.destrozada.carga === 'cofre' ? T.destrozadaCofre : T.destrozada, 3.5);
+  }
+
   return {
+    explosion, romper,
     actualizar, retiene, cerca, usar, bala, apuntado, terminar, dibujarConductor, cosas,
     oirTiro: (x, y) => {
       escopeteros.oirTiro(x, y); escolta.oirTiro(x, y);

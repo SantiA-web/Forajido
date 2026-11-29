@@ -2293,7 +2293,7 @@ export function createHuidaScene(services) {
 
   function sembrarObstaculos() {
     const CELDA = 150;
-    const tipos = ['roca', 'arbusto', 'cactus', 'monticulo'];
+    const tipos = ['roca', 'arbusto', 'cactus'];
     const alcance = vista.w;
     sembrarMojones(alcance);
     sembrarAlgarrobos(alcance);

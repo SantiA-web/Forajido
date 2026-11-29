@@ -1,7 +1,7 @@
 /**
- * 🌵 LOS OBSTÁCULOS DE LA CABALGATA, EN EL ESTILO NUEVO: la roca, el arbusto, el cactus y el montículo.
+ * 🌵 LOS OBSTÁCULOS DE LA CABALGATA, EN EL ESTILO NUEVO: la roca, el arbusto y el cactus.
  *
- * *(Santi eligió "los 4, grandes y con volumen")*. Eran rectángulos del dibujo viejo, chiquitos al lado del caballo.
+ * *(Santi eligió "los 4, grandes y con volumen"; el cuarto, el montículo de arena, lo sacó del juego el 2026-11-29)*. Eran rectángulos del dibujo viejo, chiquitos al lado del caballo.
  * Ahora cada uno es un mapa dibujado a mano en la grilla, del ancho de su choque (`obstaculoRadios`, data/horse.js:
  * lo que ves es lo que te frena) y del alto real al lado del caballo (la gente mide 30 puntos, 1,7 m):
  *
@@ -10,15 +10,15 @@
  *  - EL ARBUSTO (24): una mata de jarilla grande, las copas claras arriba y las ramas secas asomando al pie.
  *  - EL CACTUS (21, 2,5 m de alto): un cardón, con tres brazos que salen bajos y suben derechos, redondo (la luz en el
  *    costado de la derecha). 🔁 Primero fue un saguaro: el cardón es más nuestro y no es el de todos los westerns.
- *  - EL MONTÍCULO (16): un lomo de arena clara, bajo, con la cresta al sol. El más perdonador, y se lee así.
  *
  * El sol viene de allá y un poco de la derecha, como en el resto del afuera. De noche, el mismo dibujo con los
  * escalones de luz del suelo. Golpeados (cuando los chocás ya no frenan, y por eso no pueden seguir parados): la roca
- * queda en pedazos, el arbusto aplastado, el cactus tumbado y el montículo desparramado.
+ * queda en pedazos, el arbusto aplastado, y el cactus tumbado.
  */
 import { CONFIG } from '../../data/config.js';
 import { DENSIDAD } from '../../engine/renderer.js';
 import { iluminar } from '../../engine/luz.js';
+import { estiloNuevo } from '../../engine/estiloNuevo.js';
 
 const PASO = CONFIG.estilo.punto / DENSIDAD;
 
@@ -162,145 +162,105 @@ export const OBSTACULOS = {
       '.ssssssssssssssssssssssssssss.',
     ],
   },
-  monticulo: {
-    pie: [8, 6],
-    mapa: [
-      '.....fFFFf......',
-      '...fFFWWFFFf....',
-      '..fFFWWWFFFFf...',
-      '.fFFFFFFFFFFFf..',
-      'fffFFFFFFFFffff.',
-      'ffffffffffffffff',
-      '.sffffffffffffs.',
-      '..ssssssssssss..',
-    ],
-    golpeadoPie: [7, 1],
-    golpeado: [
-      '..fFFFFFFFFf....',
-      'ffffffffffffff..',
-      '.ssssssssssss...',
-    ],
-  },
   /**
    * 🏔️ LOS MOJONES DE LA HUIDA, EN LA GRILLA *(Santi: "pasar las rocas grandes de la huída a la nueva grilla, con
-   * textura, mordeduras y esas cosas, pero no le pongas el color colorido, dejalas del mismo color")*. Eran tres
-   * rectángulos marrones con una raya de luz. Ahora son tres mesas dibujadas a mano, con los mismos marrones de antes:
-   * la tapa al sol (T), las repisas (A), la pared de frente (P), el lado en sombra y el fondo de las canaletas (Q) y las
-   * mordeduras más hondas (k). Cada canaleta tiene el labio de la izquierda al sol (mira a la derecha, de donde viene la
-   * luz) y el fondo en sombra; el borde de arriba y los costados están mordidos; al pie, el talud de piedras caídas y la
-   * sombra que cae para acá y a la izquierda.
-   * Van en el punto de la huida (`celda: 2`, el doble del punto del galope), del mismo tamaño en el mundo que las de
-   * antes (60 de ancho, el doble de su choque). Cuál sale en cada lugar lo decide el lugar: no titila.
-   *  - LA ALTA: un cerro solo, con su gorra de piedra dura arriba (la tapa, el labio al sol y la sombra que deja
-   *    abajo), la pared rayada de vetas que bajan, tres canaletas que nacen en las mordidas del labio y se van
-   *    cerrando, una cueva chica a la izquierda y el talud que se abre abajo.
-   *  - LA DE DOS PISOS: la torre de arriba, un rellano de piedras sueltas al sol, la pared de abajo y un pilar suelto a
-   *    la derecha, parado en el talud.
-   *  - LA BAJA: un solo piso, ancho, con la tapa partida y una piedra caída al pie.
-   * 🔁 La primera vuelta eran tres pisos apilados con canaletas derechas de arriba abajo, parejas: parecían cajones.
-   * Y la tapa iba del color de la arena clara y no se distinguía del suelo: ahora es un tono más oscuro, con el
-   * labio claro (como la tapa de antes, que era así). 🔁 Y con las vetas solas el cerro alto parecía un tronco cortado:
-   * ahora cada pared tiene capas de roca de costado (una repisa clara rota y su sombra abajo).
+   * textura, mordeduras y esas cosas, pero no le pongas el color colorido, dejalas del mismo color")*. Con los mismos
+   * marrones de antes: la luz de arriba (T), la cara de arriba (A), el frente (P), el frente en sombra (p), el lado y el
+   * pie en sombra (Q) y las grietas (k).
+   * 🔁 2026-11-29 (Santi: "la roca roja grande, no parece una piedra, no tiene forma de una"). Eran mesas de pisos con
+   * canaletas y repisas parejas: se leían como una torta o un edificio de ladrillos. Ahora son peñascos: un bulto
+   * redondeado, más ancho abajo, con la cara de arriba al sol (la luz arriba a la derecha, de donde viene el sol), el
+   * frente que se va oscureciendo hacia el pie, el lado izquierdo en sombra, y pocas grietas grandes que lo parten
+   * (cada una con su labio claro a la derecha), una piedra más chica apoyada al costado y la sombra al pie.
+   *  - EL GRANDE: un peñasco alto con una grieta que lo baja entero y una piedra apoyada a la derecha.
+   *  - EL PARTIDO: dos piedras pegadas, separadas por una grieta honda, y una chica caída al pie.
+   *  - EL BAJO: una piedra ancha y chata con otra chica al lado.
    */
   mojon: {
     celda: 2,
     variantes: [
       {
-        pie: [21, 25],
+        pie: [22, 23],
         mapa: [
-          '.............AAAAA..AAAAAAAAA...............',
-          '...........ATAAAAAATAAAAAAAAAA..............',
-          '..........AAAATAAAAAAAAATAAAAAAA............',
-          '..........TTTkTTTTTTkkTTTTTTTTTT............',
-          '..........QPPkPPPPPPkkPPPPPPPPAA............',
-          '..........QPpkPPpPPPQkPPPpPPPPAA............',
-          '..........QQQpQQQQkQQkQQQQQpQQQQ............',
-          '..........QQAkQPpPPAQkkPpPPpPAPAA...........',
-          '..........QQAkQPpPPAQkQPpPPpPAPAA...........',
-          '.........QQpAQPPpPPAQkPPpPPpPAPAA...........',
-          '.........QQpAQPPpPPAQQPPpPPpPAPAAA..........',
-          '.........QQpPQPPpPPPAQPPpPPpPAPAAA..........',
-          '.........QAApAAApAAAAQAApAAQAApAAA..........',
-          '..........QQpQQPpQQPAQQPpQAQpQAPAA..........',
-          '..........QpPpPPpPPPPQPPpPAQpPAPAA..........',
-          '..........QpPPpPpPPPPpPPpPAQPPAPAA..........',
-          '..........QpPPpPpPPpPpPPpPPQPPAPA...........',
-          '...........kAAApAAAApAAAApAQAApAA...........',
-          '...........QQQpQQPpQQQpQQpQQpPPAPA..........',
-          '..........QQpPpPpPPpPpPPpPPpPPAPAA..........',
-          '..........QppPppPpPppPpPpppPpPApAA..........',
-          '.........QQppQppQpppQpppQppQppQpQQ..........',
-          '.......pAPpAPPpPAPPpAPPpPAPPpAPPpAPpA.......',
-          '.....QpPpAPpQpPApPpQpAPpPQpApPpQPpAPpQp.....',
-          '...pQpPpApQpPpApQpPpAPpQpPpApQpPpApPpQpPA...',
-          '..QppAPpQpPPApQppPApPQppAPpPQpApPpPQpAPpQS..',
-          '.SQpApPpQ.pPApQpPpAQp.pApPQpPApQpp.ApPpQSSS.',
-          'SSSpSQpSS.pApSSpQSpp.SpApSsQss.pAss.sss.....',
-          '.SSSSSSSSSSSSSSSSSSSssssssssssssss..........',
-          '...SSSSSSSSSSSSsssssssssssssss..............',
-          '......sssssssssssssssssss...................',
+          '................AATTTTAA....................',
+          '.............AAAATTTTTTAAAA.................',
+          '...........PAAAAATTTTTTTAAAAA...............',
+          '.........PPAAAAAAATTTTTTTTAAAAA.............',
+          '........QPPAAAAAAAAATTATTTTAAAAA............',
+          '.......QQPPAAAAAAAAAAATTTTTAAAAAA...........',
+          '......QQPPAAAAAAAAAAAAATTTAAAAAAAk.ATTA.....',
+          '.....QQPPPAAAAAAAAAAAAAAAAAAAAAAAkATTTTA....',
+          '....QQPPPPPAAAAAAAAAAAAAAAAAAAAAPkAATTTTA...',
+          '....QQpPPPPPPAAAAAAAAAAAAAAAAAPPPkAAAATTAA..',
+          '...QQppkPPPPPPPPPPAAAAAAAAAPPPPPPkPAAAAAAAP.',
+          '...QQppPkPPPPPPPPPPPPkpPPPPPPPPPpkPPPAAAAPP.',
+          '..QQppPPPkTPPPPPPPPPPPAPPPPPPPPppkPPPPPPPPp.',
+          '..QQpppPPPkTPPPPPPPPPPPPPPPPPPPppkpPPpPPPpp.',
+          '..QQppppPPPkTPPPPPPPPPPPPPPPPPpppkppPPAPppp.',
+          '..QQQpppppPPkTPPPPPPPPPPkPPPPpppQkpppPPpppQ.',
+          '..QQQpppppppPkTPPPPPPPPPPPPpppppQkpppppppQQ.',
+          '..QQQQppppppppkTPpppPPPPPpppppppQkQppppppQQ.',
+          '..QQQQkppppppppkpppppppppppppppQQkQQpppppQQ.',
+          '..QQQQQpppppppppkppppppppppppppQQkQQQpppQQQ.',
+          '..kQQQQQppppppppkkpppppppppppQQQQkQQQQQQQQk.',
+          '..kkQQQQQQpppppppkpppppppppQQQQQQkQQQQQQQkk.',
+          '.SkkkQQQQQQQQQQQQkQQQQQQQQQQQQQQkkQQQQQkkkS.',
+          'SSSkkkkkQQQQQQQQkkQQQQQQQQQQQkkkkkkkkkkkSSs.',
+          'SSSSSSkkkkkkkkkkkkkkkkkkkkkkkkkSSSSSSSSsss..',
+          '.SSSSSSSSSSSSSSSSSSSSSSSSSSSSsssssssss......',
+          '...SSSSSSSSSSSSSSSssssssssssssss............',
+          '......ssssssssssssssssss....................',
         ],
       },
       {
-        pie: [22, 25],
+        pie: [22, 18],
         mapa: [
-          '...............AAAA.AAAAAAAAA.................',
-          '..............AATAAAAAAAAAAA..................',
-          '.............TTTTkTTTTTTTkTTT.................',
-          '.............QPPPkPPPPPPPkPAA............TTT..',
-          '.............QQppkQQQpQQQkQpp...........ATTTA.',
-          '.............QAkPPpPPAkPpPPPAA..........QPPPA.',
-          '.............QAQPPpPPAQPpPPPAA..........QPpPA.',
-          '............QQpQPPpPPAQPpPPAPA..........QkPPA.',
-          '............QQpPPPpPPAQPpPAQPA..........QQPPA.',
-          '............QAApAAApAAAApAAQAAA.........QPPpA.',
-          '.............QQpQQpQQpQQpQQQPAA.........QPPPA.',
-          '.............QppQppQpppQppQpQQ..........QpPAA.',
-          '.........AApAPAAPApAAPAAApAPAAAPpAAPA...QPPPA.',
-          '.......TAApAAPAAApAAPAAAPpAAAPAAApAATAA.QPpPA.',
-          '......QTTTTkTTTTTTTkkTTTTTTTTTTkTTTTTA..QPPPA.',
-          '......QAkPPpPPPPAkkPPpPPPpPPPAkPPPAPAA..QPPPA.',
-          '......QAQPPpPPPPAkQPPpPPPpPPPAQPPPAPAA..QPpPA.',
-          '......QQAQPpPPpPPAQPPpPPPpPPPAQPpPAPAA..QPPPA.',
-          '......QQpQPpPPpPPAQPpPPPpPPPPpQPPPAPAA..QkPPA.',
-          '......QAApAAAApAAAQApAAApAAAApAAAAAPA...QQPPA.',
-          '......QQQpQQpQQpQQQpQQpQQQpQQpQQPPApA...QPPpA.',
-          '......QppPppPppPPpppPpPppPppPpPPpPApA...QpPPA.',
-          '......QQppQppQppQpppQppQppQpQppQppQQQ...QpppA.',
-          '....pAPpAPPpPAPPpAPPpPAPPpAPPpAPpAPp....QQpQQ.',
-          '..QpPpAPpQpPApPpQpAPpPQpApPpQPpAPpQpApPpQpApA.',
-          '.QppAPpQpPPApQppPApPQppAPpPQpApPpPQpAPpQpApPS.',
-          'SQpApPpQ.pPApQpPpAQp.pApPQpPApQpp.ApPpQ.pApS..',
-          'SSSpSQpSS.pApSSpQSpp.SpApSsQss.pAss.sss.ss....',
-          '.SSSSSSSSSSSSSSSSSSSSSssssssssssssssss........',
-          '...SSSSSSSSSSSSSsssssssssssssssssss...........',
-          '.......sssssssssssssssssssss..................',
+          '..........AAAATTAA......AATTTA..............',
+          '........AAAAAATTTTAA..AAAATTTTTA............',
+          '......PAAAAAAAATTTTAkAAAAAATTTTTA...........',
+          '.....PPAAAAApAAAATTTkAAAAAAAATTTTA..........',
+          '....QPPAAAAAAAAAAAATkPAAAAAAAAATTTA.........',
+          '...QQPPPAAAAAAAAAAAAkPAAAAAAAAAAATTA........',
+          '...QQPPPPAAAAAAAAAAPkPPAAAAAAAAAAAATA.......',
+          '..QQpPPPPPPPAAAAAAPPkPPPPAAAAAAAAAAAA.......',
+          '..QQppPPPPPPPPPPPPPpkTPPPPPPPPPAAAAAAP......',
+          '..QQpppkPPPPPPPPPPppkTPPPPPPPPPPPPPPPP......',
+          '..QQpppPkPPPPPPPPpppkTPPPPPkpPPPPPPPPpp.....',
+          '..QQppppPkPPPPPPppppkTpPPPPPAPkTPPPPppp.....',
+          '..QQQppppPPPPPPpppppkTppPPPPPPPkTPPpppp.....',
+          '..QQQpppppPPPPpppppQkTpppPPPPPPPkTppppQ.AAT.',
+          '..QQQQppppppppppppQQkkppppPPPPPPPkpppQQ.APTA',
+          '..kQQQQpppppppppQQQQkQpppppppppppkppQQQQpPPA',
+          '..kkQQQQQpppppQQQQQQkQQpppppppppppkQQQkQQppQ',
+          '.SkkkQQQQQQQQQQQQQQkkQQQQQQQQQQQQQkQQkkkkQkS',
+          'SSSkkkkkkQQQQQQQkkkkkkkQQQQQQQQkkkkkkkSSSs..',
+          'SSSSSSSkkkkkkkkkSSSSSSkkkkkkkkkkSSSSSss.....',
+          '.SSSSSSSSSSSSSSSSSSSSSSSSSSssssssssss.......',
+          '...SSSSSSSSSSSsssssssssssssss...............',
+          '......ssssssssssss..........................',
         ],
       },
       {
-        pie: [22, 16],
+        pie: [20, 13],
         mapa: [
-          '............AAAAAA.AAAA..AAAAAAAA.............',
-          '..........AAATAAAAAAATAAAAATAAAAAA............',
-          '.........TTTTTkTTTTTTTTTkkTTTTTTkTTT..........',
-          '.........QPPPAkPPPPPPPAkkPPPPPAkPPAA..........',
-          '.........QQppQkQQQpQQQQkkQQpQQQQkQQp..........',
-          '........QQpPPAkPPpPPPAkkPPpPPAkPPPAPA.........',
-          '........QQpPPAQPPpPPPAkQPPpPPAQPPPAPA.........',
-          '.......QQpPPpAQPPpPPPAQPPPpPPAQPpPAPAA........',
-          '.......QQpPPpPQPPpPPPPQPPPpPPPQPPPAPAA........',
-          '.......QAApAAAApAApAAAApAApAAApAAAAPAA........',
-          '.......QQQpQQpQQpQQQpQQpQQQpQQpQQPAPAA........',
-          '.......QpPPpPPpPPpPPPpPPpPPpPPpPPPAPAA........',
-          '..ATTA..QpPpPPpPPpPPpPPpPPpPPpPPPAPA..........',
-          '.QPPPA..QppPppPpPppPpPpppPpPppPpPApA..........',
-          '.QppQA.QQppQppQpppQpppQppQppQpQQppQQ..........',
-          '..QpPpAPpQpPApPpQpAPpPQpApPpQPpAPpQpApPpQpA...',
-          '.QppAPpQpPPApQppPApPQppAPpPQpApPpPQpAPpQpApS..',
-          'SQpApPpQ.pPApQpPpAQp.pApPQpPApQpp.ApPpQ.pAS...',
-          'SSSpSQpSS.pApSSpQSpp.SpApSsQss.pAss.sss.s.....',
-          '.SSSSSSSSSSSSSSSSSSSSssssssssssssssss.........',
-          '...SSSSSSSSSSSssssssssssssssssss..............',
+          '..............AAATTTTAAA....................',
+          '...........AAAAAATTTTTTAAAA.................',
+          '.........PAAAAAAAATTTTTTTAAAA...............',
+          '.......QPPAAAApAAAAAATTTTAAAAAA.............',
+          '......QQPPPAAAATAAAAAAAAAAAAAAAk............',
+          '.....QQpPPPPPAAAAAAAAAAAAAAAAPPkA.ATTA......',
+          '....QQppkPPPPPPPPPPAAAAAAAPPPPPkAATTTTA.....',
+          '....QQpppkTPPPPPPPPPPPPPPPPPPpPkPAAATTA.....',
+          '...QQQppppkTPPPPPPPPPPkpPPPPppQkPPAAAAP.....',
+          '...QQQQpppppkTPPPPPPPPPAPPppppQkppPPPPp.....',
+          '...kQQQQpppppkppppPPPPPpppppQQQkQpppppQ.....',
+          '...kkQQQQQpppppkpppppppppppQQQQkQQpppQQ.....',
+          '..SkkkQQQQQQQQQkkQQQQQQQQQQQQQkkkQQQQQk.....',
+          '.SSSkkkkkkQQQQQQkkkQQQQQQQQkkkkkkkkkkkS.....',
+          'SSSSSSSSkkkkkkkkkkkkkkkkkkkkkSSSSSSSss......',
+          '.SSSSSSSSSSSSSSSSSSSSSSSSssssssssss.........',
+          '....SSSSSSSSSSSSsssssssssssss...............',
+          '.........ssssssssssssss.....................',
         ],
       },
     ],
@@ -459,6 +419,37 @@ export const OBSTACULOS = {
     ],
   },
   /**
+   * 🪵 EL TRONCO CAÍDO (2026-11-28, Santi: "troncos caídos" para cubrirse): un algarrobo seco tumbado de costado.
+   * Cobertura baja, como la barra del tren.
+   * 🔁 2026-11-29 (Santi: "Al tronco caído quiero que lo hagas un poco más largo y seco, que parezca un tronco del
+   * algarrobo"). Era un palo parejo de 2,7 m. Ahora mide unos 3,7 m (58 puntos) y está seco: la corteza
+   * gastada al sol, gris arriba (l) y marrón al costado (c, C) y abajo (B), con las rajaduras largas y cortadas del
+   * algarrobo, a lo largo y desparejas, y el contorno con bollos. 🔁 La primera vuelta tenía rajaduras en diagonal, parejas: parecía un caño a rayas. A la izquierda, el pie con las raíces
+   * cortas que se abren; arriba, el muñón de un gajo quebrado; a la derecha, la punta quebrada con la madera clara
+   * astillada (F, f). La sombra cae para acá.
+   */
+  tronco: {
+    pie: [29, 12],
+    mapa: [
+      '...ll.....................................................',
+      '..lcKl.................................l..................',
+      '.lcccKl...............................lcK.................',
+      '.lcCccKl..lllll..........llllll.......lcK.................',
+      'lccCCcccllccccclllllllllllcccccclllllllCKlllllllll.ll.....',
+      'lcCCKCccccccKKccccccccccccccccKKKcccccccCccccccccccllcF.F.',
+      'cCCKCCCcccccccccKKKKccccccccccccccccKKccccccccKKKccccFfFfF',
+      'cCKCCCCCCCCCCCCCCCCCCCBBCCCCCCCCCCCCCCCCCBBBCCCCCCCCCFfFf.',
+      'CCKCCBCCCCCBBBCCCCCCCCCCCCCCCCCBBBBCCCCCCCCCCCCCCBBCCfFfC.',
+      'CBKCBBCCCCCCCCCCCCCBBBBCCCCCCCCCCCCCCCCBBBCCCCCCCCCCCCfC..',
+      'BBKBBBBBBBBBKKBBBBBBBBBBBBBBBKKKBBBBBBBBBBBBBBKKBBBBBBB...',
+      'BKBKBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBK....',
+      'KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKS....',
+      'K.KKSK.SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSss....',
+      '..SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSsssssss........',
+      '.....ssssssssssssssssssssssssssssssssssss.................',
+    ],
+  },
+  /**
    * 🌳 EL ALGARROBO DE LA HUIDA (y el de lejos, del otro lado de la vía en el galope): el mismo árbol dibujado de
    * nuevo con la mitad de los puntos. En la huida va con su punto (`celda: 2`), así que mide lo mismo que el del galope.
    */
@@ -510,14 +501,15 @@ const guardados = new Map();
  * El dibujo de un tipo ya pintado con su luz. `variante`: cuál de sus dibujos (los que tienen varios). Los que no
  * tienen dibujo de golpeados (las mesas, las agujas, el algarrobo) siguen parados aunque los choquen.
  */
-function lienzo(tipo, golpeado, luz, variante = 0) {
+function lienzo(tipo, golpeado, luz, variante = 0, espejo = false) {
   const T = OBSTACULOS[tipo];
   const O = T.variantes ? T.variantes[variante % T.variantes.length] : T;
   const caido = golpeado && !!T.golpeado;
-  const clave = tipo + '|' + variante + '|' + (caido ? 1 : 0) + '|' + luz;
+  const clave = tipo + '|' + variante + '|' + (caido ? 1 : 0) + '|' + luz + '|' + (espejo ? 1 : 0);
   if (guardados.has(clave)) return guardados.get(clave);
-  const mapa = caido ? T.golpeado : O.mapa;
-  const an = Math.max(...mapa.map((f) => f.length)), al = mapa.length;
+  const derecho = caido ? T.golpeado : O.mapa;
+  const an = Math.max(...derecho.map((f) => f.length)), al = derecho.length;
+  const mapa = espejo ? derecho.map((f) => dar(f, an)) : derecho;
   const indices = new Int16Array(an * al).fill(-1);
   mapa.forEach((fila, j) => {
     for (let i = 0; i < fila.length; i++) if (fila[i] !== '.') indices[j * an + i] = COLOR[fila[i]];
@@ -525,13 +517,22 @@ function lienzo(tipo, golpeado, luz, variante = 0) {
   const cv = document.createElement('canvas');
   cv.width = an; cv.height = al;
   cv.getContext('2d').putImageData(new ImageData(iluminar({ ancho: an, alto: al, indices, campo: () => luz }), an, al), 0, 0);
-  const g = { img: cv, pie: caido ? T.golpeadoPie : O.pie, an, al };
+  const pie = caido ? T.golpeadoPie : O.pie;
+  const g = { img: cv, pie: espejo ? [an - 1 - pie[0], pie[1]] : pie, an, al };
   guardados.set(clave, g);
   return g;
 }
 
 /** ¿Este tipo tiene su dibujo nuevo? */
 export const tieneObstaculoNuevo = (tipo) => !!OBSTACULOS[tipo];
+
+/**
+ * 🪞 DADOS VUELTA (2026-11-29, Santi: "a todos los obstáculos tengan su copia y pegada al revés... para que sean
+ * diferentes sin necesidad de nuevo dibujo"). Cada lugar decide, siempre igual, si su obstáculo va como está dibujado o
+ * dado vuelta de izquierda a derecha: con la luz y la sombra también dadas vuelta. Choca y para balas igual que se ve.
+ */
+const dar = (fila, an) => fila.padEnd(an, '.').split('').reverse().join('');
+const espejoDe = (ob) => (revolver(Math.round(ob.x) * 7919 + Math.round(ob.y) * 104729) & 1) === 1;
 
 /** El revuelto de siempre: cuál variante le toca a cada lugar, siempre la misma. */
 function revolver(n) {
@@ -550,11 +551,57 @@ function revolver(n) {
  * que lo que tapa es lo que se ve. Rota (golpeada), ya no tapa.
  */
 export function piedraEn(ob, x, y) {
-  if (ob.tipo !== 'roca' || ob.golpeado) return false;
-  const T = OBSTACULOS.roca;
-  const ox = Math.round(ob.x / PASO) * PASO - T.pie[0] * PASO, oy = Math.round(ob.y / PASO) * PASO - T.pie[1] * PASO;
-  const fila = T.mapa[Math.floor((y - oy) / PASO)], ch = fila && fila[Math.floor((x - ox) / PASO)];
-  return !!ch && ch !== '.' && ch !== 's' && ch !== 'S';
+  const para = PARAN_BALAS[ob.tipo];
+  if (!para || ob.golpeado) return false;
+  const T = OBSTACULOS[ob.tipo], paso = PASO * (T.celda || 1);
+  const O = T.variantes ? T.variantes[revolver(Math.round(ob.x) * 31337 + Math.round(ob.y) * 6271) % T.variantes.length] : T;
+  const espejo = espejoDe(ob), an = Math.max(...O.mapa.map((f) => f.length));
+  const pieX = espejo ? an - 1 - O.pie[0] : O.pie[0];
+  const ox = Math.round(ob.x / paso) * paso - pieX * paso, oy = Math.round(ob.y / paso) * paso - O.pie[1] * paso;
+  const col = Math.floor((x - ox) / paso);
+  const fila = O.mapa[Math.floor((y - oy) / paso)], ch = fila && fila[espejo ? an - 1 - col : col];
+  return !!ch && para(ch);
+}
+
+/**
+ * 🛡️ LAS COBERTURAS DEL CAMPO (2026-11-28, Santi): 'baja' —como la barra de primera clase del tren: la bala que va a las
+ * piernas pega en ella, y agachado y bien pegado no te pega ninguna; la dinamita le pasa por encima— o 'normal' —para
+ * todas las balas y la dinamita tirada a pie—. Los cactus no están: frenan el paso pero las balas los cruzan.
+ */
+export const COBERTURA = { roca: 'baja', tronco: 'baja', mojon: 'normal', algarrobo: 'normal' };
+/** Qué parte del dibujo para una bala: todo menos la sombra; del algarrobo, sólo el tronco (la copa va arriba). */
+const sinSombra = (ch) => ch !== '.' && ch !== 's' && ch !== 'S';
+const PARAN_BALAS = { roca: sinSombra, tronco: sinSombra, mojon: sinSombra, algarrobo: (ch) => ch === 'B' || ch === 'C' || ch === 'c' };
+
+/**
+ * 👣 LA HUELLA DE UN OBSTÁCULO SEGÚN SU DIBUJO (2026-11-29, Santi: arreglar los choques del campo). Antes cada tipo
+ * chocaba con un óvalo de su radio (data/horse.js), igual para las tres rocas grandes —de anchos distintos— y redondo
+ * para el tronco, que es largo. Ahora, de la roca, el tronco y la roca grande, se mide el dibujo: lo sólido de las
+ * filas del pie (sin la sombra), en su variante y dado vuelta si va dado vuelta. Devuelve el medio y el medio ancho en
+ * el mundo ({ cx, rx }), o null para los demás (siguen con su radio).
+ */
+const CON_HUELLA = { roca: true, tronco: true, mojon: true };
+const huellas = new Map();
+export function huellaDe(ob) {
+  if (!CON_HUELLA[ob.tipo] || ob.golpeado || !OBSTACULOS[ob.tipo]) return null;
+  const T = OBSTACULOS[ob.tipo], paso = PASO * (T.celda || 1);
+  const v = T.variantes ? revolver(Math.round(ob.x) * 31337 + Math.round(ob.y) * 6271) % T.variantes.length : 0;
+  const O = T.variantes ? T.variantes[v] : T, espejo = espejoDe(ob), clave = ob.tipo + '|' + v;
+  let h = huellas.get(clave);
+  if (!h) {
+    const an = Math.max(...O.mapa.map((f) => f.length));
+    let c0 = an, c1 = -1;
+    for (let j = Math.max(0, O.pie[1] - 3); j <= Math.min(O.mapa.length - 1, O.pie[1]); j++) {
+      for (let i = 0; i < O.mapa[j].length; i++) if (sinSombra(O.mapa[j][i])) { c0 = Math.min(c0, i); c1 = Math.max(c1, i); }
+    }
+    h = { an, c0, c1 };
+    huellas.set(clave, h);
+  }
+  if (h.c1 < 0) return null;
+  const pieX = espejo ? h.an - 1 - O.pie[0] : O.pie[0];
+  const a = espejo ? h.an - 1 - h.c1 : h.c0, b = espejo ? h.an - 1 - h.c0 : h.c1;
+  const x0 = Math.round(ob.x / paso) * paso - pieX * paso;
+  return { cx: x0 + ((a + b + 1) / 2) * paso, rx: ((b - a + 1) / 2) * paso };
 }
 
 export function dibujarObstaculoNuevo(ctx, ob, ox, noche, mojado = false, o = {}) {
@@ -564,10 +611,13 @@ export function dibujarObstaculoNuevo(ctx, ob, ox, noche, mojado = false, o = {}
   const paso = o.lejos ? PASO : PASO * (OBSTACULOS[tipo].celda || 1);
   const variante = revolver(Math.round(ob.x) * 31337 + Math.round(ob.y) * 6271);
   // (⛈️ Con tormenta, un escalón más oscuros, como la arena mojada.)
-  const L = lienzo(tipo, ob.golpeado, noche ? CONFIG.tresCuartos.sueloNoche : mojado ? -1 : 0, variante);
+  const L = lienzo(tipo, ob.golpeado, noche ? CONFIG.tresCuartos.sueloNoche : mojado ? -1 : 0, variante, espejoDe(ob));
   const x = Math.round(ox / paso) * paso - L.pie[0] * paso, y = Math.round(ob.y / paso) * paso - L.pie[1] * paso;
   const prev = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(L.img, x, y, L.an * paso, L.al * paso);
   ctx.imageSmoothingEnabled = prev;
+  // 🔁 (2026-11-28: el contorno de la gente se pinta al final, encima de todo: el que se agachaba detrás de una piedra
+  // se seguía viendo dibujado en línea por encima de ella. Lo que la piedra tapa, le tapa también el contorno.)
+  estiloNuevo.taparGente(ctx, L.img, x, y, L.an * paso, L.al * paso);
 }

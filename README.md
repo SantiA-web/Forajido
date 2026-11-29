@@ -402,13 +402,12 @@ hacia la vía, se cierra. Pegado al tren, para saltar, va a escala 1 y quieta.
 
 **No se galopa por un pasillo.** Estás casi trescientos píxeles por debajo de la
 vía, así que llegar al tren es una **diagonal larga y libre** — elegís tu propia
-línea, esquivando **rocas, arbustos, cactus y montículos de arena**. Y esquivar
+línea, esquivando **rocas, arbustos y cactus**. Y esquivar
 no es gratis, porque cuanto más te arrimás al tren más te ven.
 
 **Y no todos estorban igual.** La roca es lo único sólido de verdad y la que más
-lugar ocupa; el arbusto es ancho y te enreda; el cactus es alto pero de tronco
-flaco; y el montículo de arena es el más perdonador — le podés pisar el borde y
-seguir. Por eso elegir POR DÓNDE pasar es una decisión y no sólo "esquivá todo":
+lugar ocupa; el arbusto es ancho y te enreda; y el cactus es alto pero de tronco
+flaco. Por eso elegir POR DÓNDE pasar es una decisión y no sólo "esquivá todo":
 siempre hay una línea barata y una cara.
 
 **El caballo apunta a donde lo llevás, y no obedece al instante.** No manejás al
@@ -2208,8 +2207,7 @@ soltaste casi toda la plata.
   vez**: si no, la huida deja de ser tuya.
 - **Al que tirás del caballo no lo mataste**: va aparte en los resultados y
   **no te sube la recompensa**.
-- **Hay obstáculos, los mismos del galope** (rocas, arbustos, cactus y
-  montículos). Chocar te frena medio segundo y **se te acercan**: con el
+- **Hay obstáculos, los mismos del galope** (rocas, arbustos y cactus). Chocar te frena medio segundo y **se te acercan**: con el
   Criollo, un choque son unos 5 segundos más de huida. **Ellos también los
   esquivan**: miran adelante y se corren, pero si lo ven tarde o están
   apuntando (apuntando no se corren), se la comen y quedan atrás.
@@ -3101,6 +3099,12 @@ comprar** — `[E]` cobra y equipa en el mismo gesto.
 de tren" y "La escolta", más arriba). No los sortea el cursor: los lleva puestos
 cada tren mientras da vueltas por su circuito, y los va cambiando en sus paradas
 y al cerrar la vuelta.
+
+**En el campo, el tiroteo tiene su ritmo**: recargas bala por bala apretando
+[R] (cada arma tarda distinto: el Colt es el más lento, el Smith el más rápido),
+la mira se agranda con cada tiro y vuelve a su tamaño cuando el arma está lista,
+y te deslizas por el borde de las piedras en vez de quedarte clavado. La
+dinamita ([Q], clic derecho) rompe carpas, barriles, cajas y carretas.
 
 Lo que sigue: que el caballo comprado perdone también el salto al techo (hoy
 `saltoPreciso` lo lee el galope pero la barra del techo usa una constante

@@ -20,6 +20,7 @@ import { CONFIG } from '../data/config.js';
 import { dibujoCarreta, mapaCarreta } from '../entities/estiloNuevo/carreta.js';
 import { estiloNuevo } from '../engine/estiloNuevo.js';
 import { dibujarNubeDeAire } from './estiloNuevo/polvo.js';
+import { pintarCarretaRota } from './restosCampo.js';
 
 function hash(a, b, c = 0) {
   let h = (a * 374761393 + b * 668265263 + c * 2147483647) | 0;
@@ -550,9 +551,12 @@ export function crearCarretas({ relieve, PROF, C, galope, segundosPorParte, part
   function desvio(id) { return desvios[id] ? desvios[id].d : 0; }
 
   /** Si (x, y) cae sobre una carreta (para chocar). Del pie de atrás al pescante, y el ancho de las ruedas. */
-  function choca(x, y) {
+  // (🧨 `soloEnteras`: sin las que voló la dinamita —la pila es baja: la dinamita le pasa por encima—.)
+  const destrozada = (c) => !!(estados()[c.id] || {}).destrozada;
+  function choca(x, y, soloEnteras = false) {
     const H = C.huella;
     for (const c of activas) {
+      if (soloEnteras && destrozada(c)) continue;
       const ex = x - c.x, ey = (y - c.y) / PROF;
       const largo = ex * c.dx + ey * c.dy, ancho = -ex * c.dy + ey * c.dx;
       if (largo > -H.atras * POR_METRO && largo < H.adelante * POR_METRO && Math.abs(ancho) < H.ancho * POR_METRO) return c;
@@ -684,7 +688,8 @@ export function crearCarretas({ relieve, PROF, C, galope, segundosPorParte, part
   const MADERA = new Set(['l', 'b', 's', 'e', 'f', 'r', 't', 'd', 'n', 'u', 'v', 'p', 'x', 'y', 'z', 'g', 'i', 'j', 'm']);
   function tela(x0, y0, x1, y1, aPie = false, excepto = null) {
     const largo = Math.hypot(x1 - x0, y1 - y0), pasos = Math.max(1, Math.ceil(largo / (PT / 2)));
-    const cerca = activas.filter((c) => Math.abs(c.x - (x0 + x1) / 2) < largo / 2 + 90 && Math.abs(c.y - (y0 + y1) / 2) < largo / 2 + 90);
+    // (🧨 La pila de una que voló no para balas: es baja y está hecha pedazos.)
+    const cerca = activas.filter((c) => !destrozada(c) && Math.abs(c.x - (x0 + x1) / 2) < largo / 2 + 90 && Math.abs(c.y - (y0 + y1) / 2) < largo / 2 + 90);
     if (!cerca.length) return null;
     const mapas = cerca.filter((c) => c.id !== excepto).map((c) => [c, mapaCarreta('grande', c.vista, 'rueda', c.cuadro, c.dibujo || c.tipo)]);
     for (let i = 1; i <= pasos; i++) {
@@ -721,7 +726,12 @@ export function crearCarretas({ relieve, PROF, C, galope, segundosPorParte, part
     /** Las que están en la pantalla, para ordenarlas con lo demás: [{ y, draw }]. */
     cosas(r, cam, vista, noche, ancla, conductor) {
       return activas.filter((c) => c.x > cam.x - 80 && c.x < cam.x + vista.w + 80 && c.y > cam.y - 20 && c.y < cam.y + vista.h + 90)
-        .map((c) => ({ y: c.y, draw: () => dibujar(r, c, noche, ancla, cam, conductor) }));
+        .map((c) => {
+          // 🧨 (La que voló: la pila, con lo que se salvó de la carga hasta que te lo llevas.)
+          const E = estados()[c.id];
+          if (E && E.destrozada) return { y: c.y - 6, draw: () => pintarCarretaRota(r.ctx, c.x, c.y, E.robada ? null : E.destrozada.carga, noche ? CONFIG.tresCuartos.sueloNoche : 0) };
+          return { y: c.y, draw: () => dibujar(r, c, noche, ancla, cam, conductor) };
+        });
     },
     /** El polvo en el aire (después de todo lo de la tierra). */
     dibujarAire(ctx, cam, vista, celda) { const cs = copos(cam, vista); if (cs.length) dibujarNubeDeAire(ctx, cs, false, celda); },

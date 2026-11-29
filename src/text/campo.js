@@ -3,8 +3,8 @@
  * tuteo neutro.
  */
 export const TC = {
-  ayuda: '[WASD] CABALGAR · [SHIFT] GALOPE · [CLIC] DISPARAR · [E] USAR · [F] BAJARTE · [M] MAPA',
-  ayudaAPie: '[WASD] CAMINAR · [ESPACIO] AGACHARTE · [CLIC] DISPARAR · [E] USAR · [F] SUBIR AL CABALLO · [M] MAPA',
+  ayuda: '[WASD] CABALGAR · [SHIFT] GALOPE · [CLIC] DISPARAR · [Q] DINAMITA · [E] USAR · [F] BAJARTE · [M] MAPA',
+  ayudaAPie: '[WASD] CAMINAR · [ESPACIO] AGACHARTE · [CLIC] DISPARAR · [Q] DINAMITA · [E] USAR · [F] SUBIR AL CABALLO · [M] MAPA',
   frenaParaBajar: 'Frena primero para bajarte.',
   caballoLejos: 'Tu caballo está lejos.',
   ayudaMapa: '[M] [ESC] CERRAR',
@@ -20,6 +20,106 @@ export const TC = {
 
   /** 🌇 Esperar hasta la noche (de día) o hasta el día (de noche), cerca de un lugar o de una carreta. */
   esperar: { noche: '[N] Esperar hasta la noche', dia: '[N] Esperar hasta el día', yaNoche: 'Cayó la noche.', yaDia: 'Amaneció.' },
+  // 🧭 El viaje rápido (en el mapa).
+  viaje: {
+    ayuda: '[CLIC] o [NÚMERO] VIAJAR · [M] [ESC] CERRAR',
+    aPie: 'Súbete al caballo para viajar.',
+    asalto: 'No puedes irte en medio de un asalto.',
+    ocupado: 'Ahora no puedes viajar.',
+    // (Los nombres vienen en mayúsculas, como en el mapa: aquí, como se escriben.)
+    llegaste: (n) => 'Llegaste a ' + n.toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase()).replace(/ (Del|De|La|El) /g, (m) => m.toLowerCase()) + '.',
+    // (En el poste del campamento.)
+    poste: 'IR A UN PUEBLO',
+    a: (n) => 'IR A ' + n,
+    volver: 'VOLVER',
+  },
+
+  // ⛺ Los campamentos de paso (world/acampados.js, CAMPO.acampados).
+  acampados: {
+    buscadores: {
+      titulo: 'Buscadores de oro',
+      cuerpo: 'Tres hombres con barro hasta las rodillas, alrededor del fuego. Una batea, dos palas y una mula flaca.\n"Si vienes por el oro, llegaste tarde: este arroyo ya no da nada." Se ríen sin ganas.',
+      // (Cómo los despertaste: llegando a caballo, a pie —"Despertarlos"— o con un tiro.)
+      despertaste: {
+        caballo: 'Llegas a caballo en la oscuridad y los tres salen de las carpas; uno te apunta con una escopeta vieja.\n"¡Quieto ahí!… Ah. Creímos que eras de los otros." Bajan el arma, pero no la sueltan.',
+        aPie: 'Pateas una lata y los tres salen de las carpas a los tumbos; uno te apunta con una escopeta vieja.\n"¡Quieto ahí!… Ah. Creímos que eras de los otros." Bajan el arma, pero no la sueltan.',
+        tiro: 'El tiro los despertó: los tres están afuera, uno con una escopeta vieja apuntando a la oscuridad.\n"¿Quién anda ahí?… Ah, eres tú. ¿Fuiste tú el del tiro?"',
+      },
+      deNoche: 'Los tres siguen despiertos al lado del fuego. Ya no van a dormir esta noche.',
+      dormidos: 'Duermen. El fuego está bajo. Al lado de la carpa grande hay una lata con tapa: ahí guardan el oro.',
+      dormidosSinLata: 'Duermen. El fuego está bajo. Donde estaba la lata del oro sólo queda la marca en la tierra.',
+      abandonado: 'Se fueron corriendo y dejaron todo: las carpas, la batea y la lata del oro.',
+      abandonadoSinLata: 'Las carpas, la batea y la mula. La lata del oro ya no está.',
+      opciones: {
+        charlar: 'Charlar',
+        carne: (n, plata) => 'Venderles carne (' + n + (n === 1 ? ' porción' : ' porciones') + ' por $' + plata + ')',
+        agua: 'Pedir agua para el caballo',
+        robar: (oro) => 'Sacar el revólver y llevarte su oro ($' + oro + ')',
+        robarDormidos: (oro) => 'Llevarte la lata del oro sin despertarlos ($' + oro + ')',
+        despertar: 'Despertarlos',
+        tomar: (oro) => 'Llevarte la lata del oro ($' + oro + ')',
+        irse: 'Irse',
+      },
+      // (Lo que cuentan, uno por cada lugar de su agenda: lo que vieron por ahí.)
+      rumores: [
+        '"La carreta de la mina sube con la paga del mes y dos jinetes de escolta. Baja con el mineral y uno solo. Si yo fuera bandido…" El viejo no termina y escupe al fuego.',
+        '"Al sur, en el Arroyo del Muerto, hay gente que no quiere que la vean. Fuimos a lavar arena y nos echaron a tiros."',
+        '"En el fuerte, los soldados del puente miran a cada uno que pasa y lo comparan con los carteles. Yo no tengo cartel, y me revisaron hasta la mula."',
+      ],
+      yaCharlaron: '"Ya te contamos lo que sabemos, amigo."',
+      vendiste: (n, plata) => 'Te pagan $' + plata + ' en polvo de oro por ' + n + (n === 1 ? ' porción' : ' porciones') + ' de carne.',
+      agua: 'Uno baja al arroyo con el balde. El caballo bebe largo.',
+      robaste: (oro, cuentas) => 'Te dan la lata sin decir nada. $' + oro + '. ' + cuentas,
+      robasteDormidos: (oro, cuentas) => 'Te llevas la lata. Nadie se despierta. $' + oro + '. ' + cuentas,
+      tomaste: (oro, cuentas) => 'Te llevas la lata. $' + oro + '. ' + cuentas,
+      huyen: 'Los buscadores escapan corriendo.',
+      pelean: '¡Los buscadores sacan las armas! El que no tiene, escapa.',
+      mataste: (cuentas) => 'Mataste a un buscador. ' + cuentas,
+    },
+    // 🛞 (Los colonos varados. Textos provisorios: sin nada de la historia todavía —Santi, 2026-11-28—.)
+    colonos: {
+      titulo: 'Colonos varados',
+      cuerpo: 'Una carreta de colonos con una rueda partida, tirada al lado del camino. El padre tiene la escopeta a mano; el hijo mayor, un revólver en el cinto. Desde la carreta te miran la madre y dos chicos.\n"Buenas. Si sabes de ruedas, nos vendría bien una mano."',
+      despertaste: {
+        caballo: 'Llegas a caballo en la oscuridad y el padre baja de la carreta con la escopeta.\n"¿Quién va?… Está bien. No queremos problemas."',
+        aPie: 'Tocas la lona de la carreta y el padre se asoma con la escopeta.\n"¿Quién va?… Está bien. No queremos problemas."',
+        tiro: 'El tiro los despertó: el padre y el hijo están afuera, con las armas, mirando a la oscuridad.\n"¿Fuiste tú el del tiro? Acá hay chicos durmiendo."',
+      },
+      deNoche: 'El padre y el hijo siguen despiertos al lado del fuego, con las armas cerca.',
+      dormidos: 'Duermen todos en la carreta. Debajo del pescante hay un cajón con lo que les queda: algo de plata y comida.',
+      dormidosSinLata: 'Duermen todos en la carreta. Debajo del pescante ya no está el cajón.',
+      abandonado: 'No queda nadie despierto. En la carreta, el cajón con la plata y la comida.',
+      abandonadoSinLata: 'La carreta con la rueda partida. El cajón ya está vacío.',
+      opciones: {
+        charlar: 'Charlar',
+        ayudar: (n) => 'Darles carne (' + n + ' porciones)',
+        arreglar: 'Ayudarlos a cambiar la rueda (una parte del día)',
+        amenazar: 'Sacar el revólver y pedirles lo que tienen',
+        robar: (oro) => 'Llevarte la plata y la comida ($' + oro + ')',
+        robarDormidos: (oro) => 'Llevarte el cajón sin despertarlos ($' + oro + ')',
+        despertar: 'Despertarlos',
+        tomar: (oro) => 'Llevarte el cajón ($' + oro + ')',
+        irse: 'Irse',
+      },
+      charla: '"Íbamos al oeste. En el vado del arroyo se partió el rayo de la rueda, y la de repuesto la vendimos en el Paso para comer." El padre mira la rueda. "Con dos hombres se cambia en una tarde."',
+      yaCharlaron: '"No hay mucho más que contar, amigo."',
+      charlaArreglada: '"Mañana temprano salimos. Si pasas por el oeste, pregunta por nosotros."',
+      ayudaste: (cuentas) => 'La madre recibe la carne sin decir nada; los chicos no le sacan los ojos. ' + cuentas,
+      arreglando: 'Cambiando la rueda…',
+      arreglaste: (cuentas) => 'La rueda queda puesta. "Mañana salimos. Gracias, de verdad." ' + cuentas,
+      arreglada: 'La carreta ya tiene la rueda puesta. Cargan las cosas para salir mañana.',
+      firme: 'El padre se pone delante de la carreta con la escopeta y no la baja.\n"Acá no hay nada para ti. Sigue tu camino."',
+      rinden: 'El padre tira la escopeta al suelo: "¡Está bien, está bien! No tires más, hay chicos."',
+      rendidos: 'Están con las manos arriba. El padre no te saca los ojos de encima.',
+      robados: 'No te dicen nada. La madre abraza a los chicos.',
+      robaste: (oro, comida, cuentas) => 'Te llevas $' + oro + ' y ' + comida + ' porciones de comida. ' + cuentas,
+      robasteDormidos: (oro, cuentas) => 'Te llevas el cajón. Nadie se despierta. $' + oro + '. ' + cuentas,
+      tomaste: (oro, cuentas) => 'Te llevas el cajón. $' + oro + '. ' + cuentas,
+      huyen: 'Los colonos se esconden en la carreta.',
+      pelean: 'Los colonos se esconden en la carreta.',
+      mataste: (cuentas) => 'Mataste a un colono. ' + cuentas,
+    },
+  },
 
   /** Lo que dice la etiqueta al acercarte a algo. */
   usar: {
@@ -35,6 +135,7 @@ export const TC = {
     tanque: '[E] Dar de beber al caballo',
     puesto: '[E] Puesto Seco',
     carreta: '[E] Asaltar la carreta',
+    acampado: (nombre) => '[E] ' + nombre,
   },
 
   /** 🔫 Asaltar una carreta (world/asaltoCarreta.js). */
@@ -60,7 +161,7 @@ export const TC = {
     opciones: {
       plata: (n) => 'Llevarte la plata del conductor ($' + n + ')',
       plataMuerto: (n) => 'Revisarle los bolsillos ($' + n + ')',
-      comida: (n) => 'Llevarte la comida (' + n + ' porciones)',
+      comida: (n) => 'Llevarte la comida (' + n + (n === 1 ? ' porción)' : ' porciones)'),
       bultos: (n) => 'Llevarte la carga (' + n + (n === 1 ? ' bulto' : ' bultos') + ' de mercadería)',
       mineral: (n) => 'Llevarte el mineral (' + n + (n === 1 ? ' muestra' : ' muestras') + ')',
       irse: 'Dejarlo ir',
@@ -79,6 +180,11 @@ export const TC = {
     pasajeros: (k, n) => 'Robarles a los ' + k + ' pasajeros ($' + n + ')',
     robastePasajeros: (n) => 'Los pasajeros te dieron todo: $' + n + '.',
     matastePasajero: 'Mataste a un pasajero.',
+    // 🧨 (La dinamita)
+    destrozada: 'La carreta voló en pedazos: se perdió la mitad de la carga.',
+    destrozadaCofre: 'La carreta voló en pedazos. El cofre de hierro aguantó.',
+    cuerpoDestrozada: 'De la carreta quedó una pila de tablas. Entre los pedazos, lo que se salvó.',
+    pasajerosAdentro: (n, cuentas) => (n === 1 ? 'El pasajero que iba adentro murió. ' : 'Los ' + n + ' pasajeros que iban adentro murieron. ') + cuentas,
     cuerpoDiligencia: 'El cochero tiene las manos arriba y los pasajeros bajaron detrás de él. Bajo el pescante va la caja del correo.',
     forzando: 'Forzando el candado…',
     forzaste: (n) => 'Lo abriste: $' + n + '.',
@@ -148,7 +254,10 @@ export const TC = {
   heriste: (animal) => 'Heriste ' + animal.replace(/^el /, 'al ').replace(/^la /, 'a la ') + ': sigue el rastro de sangre.',
   cueroAgujereado: (piel, pct) => 'Los balazos le hicieron agujeros a ' + piel + ': vale ' + pct + '% menos.',
   balas: (n, max) => 'Balas ' + n + '/' + max + ' · [R] recargar',
-  recargando: 'Recargando...',
+  // 🧨 (La dinamita: cuántas llevas, y encendida, lo que le queda a la mecha.)
+  dinamita: (n) => 'Dinamita ' + n + ' · [Q] encender',
+  mecha: (s) => '¡Mecha! ' + s.toFixed(1) + ' s · [CLIC DERECHO] tirar',
+  cargando: (n, max, fila) => 'Balas ' + n + '/' + max + ' · cargando' + (fila > 0 ? ' (+' + fila + ')' : ''),
   carneoCortado: 'Dejaste de carnear.',
   carneaste: ({ animal, carne, piel, cuernos }) => {
     const cosas = [];

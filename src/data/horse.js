@@ -653,8 +653,8 @@ export const APROXIMACION = {
    * trámite.
    *
    * Y SE SIEMBRAN EN TODO EL CAMPO, no sólo al borde: ver `sembrarObstaculos`
-   * en scenes/rideScene.js. Los cactus y montículos que pidió Santi son tipos
-   * nuevos del mismo sistema, no un sistema aparte.
+   * en scenes/rideScene.js. Los cactus que pidió Santi son un tipo nuevo del
+   * mismo sistema, no un sistema aparte.
    */
   obstaculoCada: 85,
 
@@ -685,12 +685,6 @@ export const APROXIMACION = {
     /** De tronco angosto — por eso no es el más grande — pero no querés tocarlo. */
     cactus: 8,
     /**
-     * El más perdonador, y a propósito: es un montón de arena. Le podés pisar
-     * el borde y seguir. Que exista un obstáculo barato es lo que hace que
-     * elegir POR DÓNDE pasar sea una decisión y no sólo "esquivá todo".
-     */
-    monticulo: 6,
-    /**
      * 🗿 LA AGUJA DEL BOSQUE DE PIEDRAS: angosta y alta. Su huella es chica
      * —más que la roca— porque adentro del manchón hay una cada 38 unidades y
      * con la huella de una roca no quedaría por dónde pasar.
@@ -710,6 +704,8 @@ export const APROXIMACION = {
      * 🌳 EL ALGARROBO: choca sólo el tronco. La copa queda arriba de la cabeza y se pasa por debajo.
      */
     algarrobo: 6,
+    /** 🪵 El tronco caído (el campo): largo y bajo. */
+    tronco: 12,
   },
 
   /** Para cualquier tipo que no esté en la tabla de arriba. */

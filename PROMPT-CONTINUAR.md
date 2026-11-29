@@ -7,7 +7,22 @@ así que confiá en ellos más que en cualquier cosa que yo te diga de memoria.
 `NOTAS-DISENO.md` es grande (11.000 líneas): usá Grep para ir a la sección que
 necesites en vez de leerlo entero cada vez.
 
-## LO ÚLTIMO (2026-11-27): LAS CARRETAS PULIDAS
+## LO ÚLTIMO (2026-11-27 al 2026-11-29): VIAJE RÁPIDO, CAMPAMENTOS DE PASO, DINAMITA Y TIROTEO DEL CAMPO
+
+Detalle en NOTAS-DISENO (2026-11-27 al 2026-11-29):
+- **Viaje rápido** a los pueblos (`CAMPO.viaje`), desde el mapa o el poste.
+- **Campamentos de paso** (`src/world/acampados.js`): buscadores de oro armados y colonos varados.
+- **Cobertura nueva**: tronco caído, algarrobo, mojón; cobertura baja como en el tren. Sin montículos de arena.
+- **Dinamita en el campo** (`src/world/dinamitaCampo.js`) con su humo nuevo y lo que rompe (`src/world/restosCampo.js`).
+- **Obstáculos dados vuelta**, tronco de algarrobo, rocas y mojones nuevos.
+- **Recarga bala por bala** (`CAMPO.recarga`), **choques que deslizan** (`huellaDe`) y **la mira que muestra la
+  cadencia** (`abre` en `src/entities/estiloNuevo/mira.js`). Todo esto, sólo en el campo.
+
+⚠️ Sin probar: la mira con Winchester y Smith; guardias en las matas; los obstáculos dados vuelta en galope y huida.
+⏭️ **Sigue**: llevar al tren lo del tiroteo del campo (recarga bala por bala, mira con cadencia), con plan primero.
+Después, gente que choca entre sí (aplazado).
+
+## ANTES (2026-11-27): LAS CARRETAS PULIDAS
 
 Santi me dejó a cargo de pulir las carretas, con jueces revisando cada tanda (detalle en NOTAS-DISENO, 2026-11-27):
 - **El escopetero a pie** (`src/world/escopeteros.js`): se cubre de verdad detrás de la carreta, recarga sólo

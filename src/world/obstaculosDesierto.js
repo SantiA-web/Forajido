@@ -1,5 +1,5 @@
 /**
- * LOS OBSTÁCULOS DEL DESIERTO: la roca, el arbusto, el cactus y el montículo.
+ * LOS OBSTÁCULOS DEL DESIERTO: la roca, el arbusto y el cactus.
  *
  * Vivían adentro del galope (scenes/rideScene.js); se mudaron acá cuando la
  * huida los necesitó también *(Santi: "que hayan obstáculos al igual que en el
@@ -175,22 +175,5 @@ export function dibujarObstaculoDesierto(r, ob, ox, radio, noche = false) {
     r.rect(ox + 3, ob.y - 5, 4, 3, c('#3f6b3a'));
     r.rect(ox + 6, ob.y - 10, 3, 6, c('#3f6b3a'));
     r.rect(ox + 6, ob.y - 11, 3, 1, c('#5d9452'));
-  } else {
-    /**
-     * Montículo de arena: bajo y chato, el más perdonador de los cuatro.
-     *
-     * 🐛 SUS TONOS ERAN CASI EL DEL SUELO NUEVO (#8a7350 contra #8a6f47) y
-     * sobre la arena de día **desaparecía**: quedaba un obstáculo que te
-     * frena y no se ve, que es lo único que este juego no se permite.
-     *
-     * Se arregla con RELIEVE en vez de con un color: una falda en sombra
-     * abajo y una cresta iluminada arriba. Así no depende de contrastar
-     * contra un fondo en particular — la sombra es más oscura que la arena y
-     * más clara que la noche, y la cresta al revés, así que el montículo se
-     * lee con las dos paletas sin necesidad de una versión por hora.
-     */
-    r.rect(ox - 6, ob.y - 1, 12, 4, c('#6b5334'));
-    r.rect(ox - 5, ob.y - 3, 10, 3, c('#a68a5c'));
-    r.rect(ox - 3, ob.y - 5, 6, 3, c('#c4a878'));
   }
 }

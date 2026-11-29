@@ -73,12 +73,150 @@ export const CAMPO = {
    */
   esperar: { activa: true, carretaA: 500, tapa: 1.0, cielo: 5.0, destapa: 1.0 },
 
+  /**
+   * 🧭 EL VIAJE RÁPIDO (2026-11-27) *(Santi: "Pondría el viaje rápido a los otros pueblos ahora pero sin añadir las cosas
+   * del medio. Esto para agilizar el movimiento de cuando tenga que probar las cosas")*. Desde el campamento, a
+   * cualquier pueblo; desde un pueblo, al campamento o a otro pueblo; en el medio de la nada, sólo al campamento. Se
+   * elige en el mapa [M] (o en el poste del campamento). Montado, y no en medio de un asalto. Pasa lo que tardarías
+   * galopando (al reloj de las carretas; la luz no cambia). Llegas montado a la entrada del pueblo, a `llega` del radio
+   * del lugar, del lado de donde venías. `fundido`: segundos a negro y desde negro; `negro`, lo que queda negro.
+   * ⏭️ Los encuentros del camino van después, en el medio del fundido.
+   */
+  // (`pueblos`: los que ofrece el poste del campamento, de oeste a este.)
+  viaje: { activa: true, llega: 0.7, fundido: 0.45, negro: 0.3, pueblos: ['sancristobal', 'piedraroja', 'pasodeloro', 'alamoseco', 'fuertebravo'] },
+
+  /**
+   * ⛺ LOS CAMPAMENTOS DE PASO (etapa 5 del campo con vida, 2026-11-27; world/acampados.js) *(Santi: "dale, vamos con eso
+   * y las recomendaciones")*: gente que acampa unos días en un lugar y se va. Números míos.
+   *  - **Sin azar: cada grupo tiene su AGENDA escrita** (`agenda`): dónde está (`en`, en el plano) y cuántos días; `en:
+   *    null` es que van de camino y no están en ningún lado. Al terminar, vuelve a empezar. `desde`: el día del juego en
+   *    que arranca la agenda. Lo que les hagas la cambia: si les robas o les matas a alguien, se van y no vuelven.
+   *  - `gente`: cuántos son. `oro`: el oro en polvo que juntaron ($, entre; cambia con la parada).
+   *  - `cambio`: cuánto te pagan por cada porción de carne (`carne`) y cuántas te compran por parada (`max`).
+   *  - `robar`: robarles con ellos mirando (de día, o despiertos) cuenta `recompensa`, `fama` y `honor`; robarles
+   *    dormidos, o llevarte lo que dejaron al escapar, sólo el `honor` (nadie te vio). Matar a uno cuenta como matar a
+   *    un civil (`carretas.asalto.cuentas.matar`).
+   *  - `oye`: a cuántos metros oyen un tiro (se paran a mirar); `huyen`: a cuántos metros de uno de ellos un tiro los
+   *    hace escapar (a `corren` m/s); se pierden de vista a `seVan` metros.
+   *  - `cerca`: a cuántos metros del fuego se habla con ellos ([E]). De noche duermen en las carpas: a pie no los
+   *    despiertas; a caballo, sí.
+   *  - 🔫 `armas` (de cada grupo): la de cada uno, en orden (data/armasGuardia.js), null el que no tiene *(Santi,
+   *    2026-11-28: "en el desierto de la frontera es imposible andar sin armas")*. Si les tiras, los armados pelean
+   *    (`pelea`) y los otros escapan. Tienen 100 de vida, con el daño del tren.
+   *  - `pelea`: `reaccion` segundos hasta que se mueven (cada uno un poco más); corren a `velocidad` m/s a cubrirse
+   *    detrás de una piedra a menos de `roca.a` metros (a `roca.lejos` de su medio) o de una carpa (`carpa` veces su
+   *    medida, del otro lado), que no quede a menos de `cerca` metros de ti; escondidos, `escondido` segundos (más
+   *    `herido` si les pegaste); se asoman `asoma` metros a un costado, tiran `rafaga` tiros (el primero a los
+   *    `primerTiro` segundos: apuntaban escondidos) o hasta `asomadoMax` segundos, y vuelven. `apuntar` multiplica lo
+   *    que tarda cada arma; `punteria`, cuánto se abre la bala. Sin reparo, tiran parados y cada `buscaReparo` segundos
+   *    buscan uno. 🏃 `avanza` (2026-11-28, Santi): los de esas `armas` te van a buscar: de reparo en reparo, cada salto
+   *    por lo menos `salto` metros más cerca; y a menos de `carga` metros, con el arma cargada entera, salen corriendo
+   *    (`rapido` veces su velocidad, hasta `max` segundos) hasta que les llega el tiro (`llega` veces su alcance), te
+   *    tiran y vuelven a cubrirse. Si desde su reparo no les llega el tiro, a los `sinTiro` intentos (uno cada medio segundo) buscan otro
+   *    desde donde sí. A más de `suelta` metros de ti, se van. `pecho` y `agachado`: la altura del pecho (de donde
+   *    sale la bala y adonde se mira si lo tapa algo; `pechoMontado`, el tuyo a caballo). `carpaDibujo`: medio ancho y alto,
+   *    en unidades, del frente de la carpa (lo que para las balas).
+   */
+  acampados: {
+    activa: true,
+    cerca: 14, oye: 60, huyen: 15, corren: 3.2, seVan: 70,
+    pelea: { reaccion: 0.7, velocidad: 3.4, roca: { a: 25, lejos: 1.5 }, carpa: 1.1, cerca: 5, escondido: [1.0, 2.4], herido: 1.0,
+      asoma: 1.3, rafaga: 2, primerTiro: 0.4, asomadoMax: 2.0, apuntar: 1, punteria: { revolver: 0.07, escopeta: 0.06, winchester: 0.05 },
+      buscaReparo: 3, sinTiro: 6, suelta: 45,
+      avanza: { armas: ['escopeta'], salto: 3, carga: 20, rapido: 1.25, max: 4, llega: 0.75 }, pecho: 1.25, pechoMontado: 2.0, agachado: 0.8, carpaDibujo: [26, 31] },
+    grupos: [
+      {
+        id: 'buscadores', tipo: 'buscadores', gente: 3, oro: [45, 80], desde: 0,
+        // (🔫 Pobres: una escopeta vieja, un revólver y uno sin nada.)
+        armas: ['escopeta', 'revolver', null],
+        // (Por los arroyos, que es donde está el oro: el Arroyo Seco al norte de tu campamento, el de la Viuda al sur de
+        // Piedra Roja y el Arroyo Seco de nuevo, al sur de la Mesa Quemada. 14 días la vuelta.)
+        // (Al costado del cauce, no adentro.)
+        agenda: [{ en: [195, 46], dias: 3 }, { en: null, dias: 1 }, { en: [81, 116], dias: 3 }, { en: null, dias: 1 },
+          { en: [172.5, 152], dias: 4 }, { en: null, dias: 2 }],
+      },
+      {
+        // 🛞 (Una sola vez: desde el día `desde`, `dias` días al costado del Camino de las Carretas, entre el Paso del Oro y
+        // Puesto Seco. Si no haces nada, se van y queda la carreta rota —`restos`—.)
+        id: 'colonos', tipo: 'colonos', gente: 2, oro: [10, 25], desde: 1, unaVez: true, restos: true,
+        // (El padre con la escopeta; el hijo grande con un revólver. La madre y los chicos, en la carreta.)
+        armas: ['escopeta', 'revolver'],
+        agenda: [{ en: [196, 131], dias: 4 }],
+      },
+    ],
+    buscadores: {
+      cambio: { carne: 6, max: 3 },
+      robar: { recompensa: 40, fama: 2, honor: -10 },
+      // (🔫 Si les tiras: los armados pelean; los otros escapan.)
+      alTirar: 'pelear',
+    },
+    /**
+     * 🛞 LOS COLONOS VARADOS (2026-11-28, lo que aprobó Santi): `ayuda`: darles `carne` porciones, `honor` (una vez por
+     * parada); `arreglo`: arreglarles la rueda lleva `partes` del día y da `honor` (se van al día siguiente); `robar`:
+     * el oro de la partida (`oro` del grupo), `comida` porciones a tu carga, `recompensa`, `fama` y `honor`. Robarles
+     * dormidos, sólo el honor. `alTirar`: se rinden (no pelean ni escapan); `rinde`: un tiro a menos de esos metros del
+     * fuego basta (si el padre ya se plantó, cualquiera que oigan).
+     */
+    colonos: {
+      ayuda: { carne: 2, honor: 5 },
+      arreglo: { partes: 1, honor: 10 },
+      robar: { recompensa: 25, fama: 1, honor: -20, comida: 2 },
+      alTirar: 'rendirse', rinde: 30,
+    },
+  },
+
   /** Desde dónde se puede usar algo con [E] (unidades del mundo): un animal caído, y cada lugar (son grandes). */
   alcance: 70,
   radios: { campamento: 200, granja: 230, mina: 260, pueblo: 330, rennick: 420 },
 
   /** Las cosas del suelo: piedras, matas, cactus (como la huida), por celda, siempre las mismas en el mismo lugar. */
-  obstaculos: { celda: 170, max: 2, lejosDeLugares: 420, lejosDeVias: 60, lejosDeRelieve: 120 },
+  obstaculos: { celda: 170, max: 2, lejosDeLugares: 420, lejosDeVias: 60, lejosDeRelieve: 120,
+    /**
+     * 🛡️ (2026-11-28, Santi: "añadiría más cosas para cubrirse: troncos caídos, algarrobo y rocas rojas más grandes".)
+     * `pesos`: cuánto sale cada tipo (de cada 100, más o menos). Los algarrobos, `algarroboAgua` veces más donde el
+     * suelo es verde (cerca del agua). El mojón —la roca roja grande de la huida— va solo en su celda.
+     */
+    lejosDeCampamentos: 220,
+    pesos: { roca: 24, arbusto: 24, cactus: 16, tronco: 12, algarrobo: 7, mojon: 3 }, algarroboAgua: 3 },
+  /**
+   * 🛡️ LA COBERTURA BAJA (2026-11-28), como la barra de primera clase del tren (CONFIG.coberturaBaja), en unidades del
+   * campo: si hay una a menos de `pegado` delante de los pies, la bala que va a las piernas pega en ella; agachado y a
+   * menos de `pegadoEntero`, no le pega ninguna. (En el tren son 16 y 8 unidades de allá: 1,36 m y 0,68 m.)
+   */
+  coberturaBaja: { pegado: 17, pegadoEntero: 9 },
+
+  /**
+   * 🧨 LA DINAMITA EN EL CAMPO (2026-11-28; world/dinamitaCampo.js). Lo del tren (data/explosives.js) pasado a metros:
+   * allá 1 unidad son 8,5 cm y acá 8; la gente mide lo mismo en los dos.
+   *  - `lleva`: con cuántos cartuchos salís (como en el tren, `CONFIG.player.dynamite`); `max`: cuántos entran.
+   *  - `mecha`: segundos desde que la encendés. `alcance`: hasta dónde llega (≈ 8,8 m). `velocidad`: del vuelo.
+   *  - `mata` (3,4 m) y `lastima` (5,8 m): a menos de `mata`, 100 —muerto—; hasta `lastima`, de `borde[0]` a
+   *    `borde[1]` según lo lejos. Una cobertura normal en el medio te salva siempre; una baja, si estás agachado
+   *    pegado a ella. Vale igual para James (memoria: lo que golpea vale igual para todos).
+   *  - `rebote`: cuánto antes de la cobertura normal queda la que chocó. `mano` / `manoMontado`: de qué alto sale.
+   *  - `arco`: el alto del vuelo (`minimo` más `alto` por cada unidad de largo; a caballo, `montado` más).
+   *  - `humo`: su `radio` (tapa lo que mata), cuánto `sube` la copa, en cuánto se `infla`, cuánto `dura`, en cuánto
+   *    se `desarma` al final (se le van sacando cuadraditos) y cuánto se ve el `fuego` en los pliegues al principio. `destello`: lo que dura
+   *    la estrella de fuego de antes del humo.
+   */
+  // (🧨 `rompe`: a cuánto rompe carpas, barriles, cajas y carretas —unidades, más el medio ancho de cada cosa—;
+  // `pierde`: la parte de la carga de una carreta que se pierde al volarla; `restos`: los pedazos tirados duran `dura`
+  // segundos y se desvanecen los últimos `desvanece`.)
+  dinamita: { activa: true, rompe: 30, pierde: 0.5, restos: { dura: 30, desvanece: 3 }, lleva: 2, max: 3, mecha: 3.0, alcance: 110, velocidad: 190, mata: 42, lastima: 72, borde: [60, 20],
+    rebote: 6, mano: 12, manoMontado: 22, arco: { alto: 0.3, minimo: 8, montado: 10 },
+    humo: { radio: 50, sube: 22, infla: 0.3, desarma: 1.0, dura: 2.8, fuego: 0.35 }, destello: 0.15 },
+
+  /**
+   * 🔫 LA RECARGA, BALA POR BALA (2026-11-29, Santi: "que el jugador tenga que recargar bala por bala, no algo dificil
+   * sino que apriete varias veces R, pero cada arma tiene su tiempo para meter una bala, esto añade tensión al tiroteo y
+   * la desición de cuantas balas cargo antes de salir de mi cobertura"). Cada [R] mete una bala; las que apretás
+   * mientras mete una quedan en fila. Disparar corta la fila (la que está entrando termina). Sin balas, el clic hace
+   * clic y no recarga solo (Santi: "El click vacío no recarga solo").
+   * Segundos por bala. El orden lo eligió Santi: "el Colt sea el arma más lenta de recargar, después viene el Winchester
+   * de cerca, y después hay un buen salto a la escopeta de doble caño y el arma más veloz para meter una bala es el
+   * Smith And Wesson". Sólo en el campo: el asalto y la huida siguen con su recarga de antes (`reloadTime`).
+   */
+  recarga: { porBala: { colt: 0.7, winchester: 0.6, escopeta: 0.35, smith: 0.25 }, otra: 0.5 },
 
   /**
    * 🌵 EL SUELO EN MANCHONES (etapa 1 del campo con vida, 2026-11-24): las matas no van parejas por todos lados, como en
@@ -373,6 +511,9 @@ export const CAMPO = {
       // (🔁 La escopeta llega más lejos en el campo —×1,5: unos 14 m—: si no, entre sus 10 m y los 19 de tu Colt nunca
       // se asomaba, y tú le tirabas tranquilo. De lejos el abanico se abre y entran pocos perdigones.)
       alcancePor: { escopeta: 1.5 },
+      // (🔫 Las armas sin `alcance` en data/armasGuardia.js —el revólver: en el tren no hace falta—, hasta acá, en
+      // unidades: 19 m, como tu Colt.)
+      alcanceSinDato: 240,
       // 🛡️ DEFENDERSE (🔁 2026-11-26, Santi: "puedo estar bastante lejos de la carreta y les puedo disparar de frente
       // porque no se cubren, ni se bajan"; eligió "según dónde estés" y que el conductor se baje y se cubra). Una carreta
       // con guardias, amenazada (oyó tu tiro, le apuntaste o la viste con el arma afuera): si estás adelante —a menos de
@@ -395,8 +536,10 @@ export const CAMPO = {
       // bajo la silla). Vale para todos: conductores, pasajeros, escopeteros, la escolta y tú. Antes, una bolita de 0,45 m
       // alrededor del pecho: al sentado no se le pegaba en la cabeza ni los hombros, y al jinete le quedaba arriba del sombrero.
       columna: { radio: 0.25, abajo: 0.3, pie: 1.55, agachado: 1.25, sentado: 1.2, montado: [-0.3, 0.85] },
+      // (💥 100 de vida, y cada bala saca lo del tren según la zona —CONFIG.golpe.danio, `danioEnColumna` en
+      // world/cuerpos.js— *(Santi, 2026-11-28: "Todo el mundo debería tener 100 de vida y ser igual al sistema que ya hay
+      // en el tren")*. 🔁 Antes `danio: { aJames: 25, aGuardia: 50 }`: 50 fijos por bala a ellos, 25 a ti.)
       vida: 100,
-      danio: { aJames: 25, aGuardia: 50 },
       // (`montado`: el pecho, metros sobre la silla. 🔁 Era 2,1 m sobre el suelo: quedaba arriba del sombrero.)
       james: { vida: 100, invulnerable: 0.6, pecho: 1.25, agachado: 0.8, montado: 0.5, caido: 2.5 },
       cuentas: { recompensa: 15, fama: 3 },

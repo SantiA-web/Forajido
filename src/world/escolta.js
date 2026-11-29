@@ -24,7 +24,7 @@ import { tendidoNuevo } from '../entities/figura.js';
 import { aspectoDe } from '../entities/estiloNuevo/gente.js';
 import { ARMAS_GUARDIA } from '../data/armasGuardia.js';
 import { CONFIG } from '../data/config.js';
-import { columnaMontado, tocaCuerpo } from './cuerpos.js';
+import { columnaMontado, tocaCuerpo, danioEnColumna } from './cuerpos.js';
 
 /**
  * `carretas`, `C` (CAMPO.carretas), `PROF`, `audio`, `james()` y `herirJames` (ver world/escopeteros.js),
@@ -208,11 +208,13 @@ export function crearEscolta({ carretas, C, PROF, audio, james, escopeteros, gal
   }
 
   /** Le pega tu bala al jinete `j` de la carreta `id`: { que: 'escopetero' | 'muerto', id }. */
-  function herir(id, j, fuerza = 1) {
+  /** `golpe`: el de tu bala (ver `danioEnColumna`, world/cuerpos.js): 100 de vida y lo del tren. */
+  function herir(id, j, golpe) {
     alertar(id);
     // (🔁 Herido, reacciona ya: antes, si lo herías sin que se hubiera dado cuenta, tardaba la reacción entera.)
     j.reaccion = Math.min(j.reaccion, 0.2);
-    j.vida -= G.danio.aGuardia * fuerza;
+    const s = silla(j);
+    j.vida -= danioEnColumna(golpe, columnaMontado(s.x, s.y, G.columna, M), 'guardia').puntos;
     const E = estadoDe(id);
     if (j.vida > 0) { if (!E.heridos) E.heridos = {}; E.heridos[j.i] = j.vida; return { que: 'escopetero', id }; }
     if (!E.escolta) E.escolta = {};
@@ -283,6 +285,8 @@ export function crearEscolta({ carretas, C, PROF, audio, james, escopeteros, gal
 
   return {
     actualizar, alertar, oirTiro, toca, herir, vivos, cosas,
+    /** 🧨 Los jinetes de ahora (para la explosión): [{ id, j, x, y }]. */
+    objetivos: () => Object.keys(jinetes).flatMap((id) => jinetes[id].map((j) => ({ id, j, x: j.x, y: j.y }))),
     /** Hasta cuántos metros llega su Winchester. */
     alcance: () => ARMAS_GUARDIA[K.arma].alcance * G.alcance / M,
     reiniciar() { for (const k of Object.keys(jinetes)) delete jinetes[k]; },

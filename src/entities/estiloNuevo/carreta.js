@@ -25,6 +25,51 @@ const PELO_NOCHE = { l: 35, b: 34, s: 33, e: 33, f: 32, c: 15, k: 14, q: 33, w: 
   u: 6, v: 5, p: 4, x: 9, y: 8, z: 39, g: 16, i: 24, j: 23, m: 2 };
 
 const guardados = new Map();
+
+/**
+ * 🛞 La carreta de los colonos varados, con la rueda de atrás sacada: el costado de la caja termina donde estaba la
+ * rueda y el eje queda apoyado sobre un cajón. Sólo existe la grande de costado mirando al este (la que se usa en el
+ * campamento); cualquier otra devuelve la entera. Se toca el mapa de la pose 'rueda' (filas 37 a 60, columnas 0 a 25:
+ * la rueda de este lado).
+ */
+const CAJON = [
+  'oooooooooooo',
+  'ouuvuuuuvuuo',
+  'ouuvuuuuvuuo',
+  'ouuvuuuuvuuo',
+  'ouuvuuuuvuuo',
+  'oppppppppppo',
+  'ouuvuuuuvuuo',
+  'ouuvuuuuvuuo',
+  'ouuvuuuuvuuo',
+  'ouuvuuuuvuuo',
+  'ouuvuuuuvuuo',
+  'ovvvvvvvvvvo',
+  'oooooooooooo',
+];
+const rotas = new Map();
+function carretaRota(D, tam, vista, tipo) {
+  if (tam !== 'grande' || vista !== 'este' || tipo !== 'colono' || D.m.length !== 61) return D;
+  if (rotas.has(D)) return rotas.get(D);
+  const m = D.m.map((l) => l.split(''));
+  for (let y = 37; y < m.length; y++) for (let x = 0; x <= 25; x++) {
+    if (y <= 45) {
+      // (el costado de la caja, con sus dos tablas oscuras de refuerzo: columnas 5 y 23)
+      if (x < 3) m[y][x] = '.';
+      else if (x === 3) m[y][x] = 'o';
+      else if (x === 5 || x === 23) m[y][x] = 'n';
+      else m[y][x] = 'b';
+    } else if (y === 46) m[y][x] = x >= 3 ? 'o' : '.';
+    else m[y][x] = '.';
+  }
+  // (la punta del eje, y el cajón debajo, hasta el suelo)
+  for (let x = 10; x <= 14; x++) m[47][x] = 'e';
+  // (el cajón)
+  CAJON.forEach((fila, i) => { for (let j = 0; j < fila.length; j++) m[48 + i][7 + j] = fila[j]; });
+  const R = { ...D, m: m.map((f) => f.join('')) };
+  rotas.set(D, R);
+  return R;
+}
 /**
  * El dibujo armado y sus datos. `tam`: 'grande' o 'chico'; `vista`: este, oeste, norte, sur y las diagonales (noreste, noroeste, sureste, suroeste); `pose`; `cuadro`.
  * `fino`: sin el contorno de afuera (lo pone el borde fino de un píxel, como a la gente y a los animales).
@@ -51,6 +96,7 @@ export function dibujoCarreta({ tipo = 'colono', tam = 'grande', vista = 'este',
 
 /** El mapa (sin armar): para el balazo, que mira punto por punto. */
 export function mapaCarreta(tam, vista, pose, cuadro = 0, tipo = 'colono') {
+  if (pose === 'rota') return carretaRota(mapaCarreta(tam, vista, 'rueda', 0, tipo), tam, vista, tipo);
   const P = (DE_TIPO[tipo] || CARRETA)[tam][vista][pose];
   return Array.isArray(P) ? P[cuadro % P.length] : P;
 }

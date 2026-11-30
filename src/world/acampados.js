@@ -282,9 +282,22 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
       // por dónde, se quedan.)
       // 🏴 Los bandidos: el que está muy herido escapa; el que dejó de pelear —te fuiste lejos— vuelve a su lugar.
       if (a.gr.bandidos) {
-        const vv = vivos(a);
+        const vv = vivos(a), H = BA.huye;
+        // (🔁 2026-11-30, Santi: "un bandido nunca huya si quedan mínimo 2. O sea, un bandido solo huye cuando tiene 30 de
+        // vida o menos y está solo. Y si yo me acerco lo suficiente que se dé vuelta y me dispare". Antes escapaba
+        // cualquiera con menos de 20, y el último con menos de 60. Ahora: con `vida` o menos y sin otro que siga
+        // peleando. 🔁 Santi: "la cantidad de distancia debería depender del arma, cuando tenga un poco más del margen
+        // mínimo para que la bala llegue se planta y dispara hasta que te vayas del rango": si quedas a `margen` del
+        // alcance de su arma, se planta y pelea; cuando sales de su alcance, vuelve a escapar. Sin arma, sólo escapa.)
         for (const p of vv) {
-          if (p.pelea && (p.vida < BA.huye.cualquiera || (vv.length === 1 && a.gente.length >= 3 && p.vida < BA.huye.ultimo))) {
+          const d = J && !j.caido && p.arma ? aTi(J, p.x, p.y, P.pecho) * M : Infinity, alcance = p.arma ? alcanceDe(p.arma) : 0;
+          if (p.huye && d < alcance * H.margen) {
+            p.huye = false; p.pelea = true; p.acorralado = true; p.plan = null; p.meta = null; p.t = 0; p.oculto = false;
+            decir(TC.acampados[a.gr.tipo].encara, 2.5);
+            continue;
+          }
+          const solo = !vv.some((q) => q !== p && q.pelea);
+          if (p.pelea && p.vida <= H.vida && solo && !(p.acorralado && d <= alcance)) {
             p.pelea = false; p.huye = true; p.oculto = false; p.vuelve = false;
             decir(TC.acampados[a.gr.tipo].huyen, 3);
           }

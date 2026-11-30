@@ -202,8 +202,11 @@ export const CAMPO = {
      *    Si ya pelearon contigo (`enojados`), no avisan: tiran.
      *  - `guardia`: de noche uno hace guardia caminando alrededor del fuego (a `ronda` metros, a `vel` m/s), con
      *    `vista` y `oido` (de noche, la vista a la mitad: `caza.sentidos.noche`). Si te nota, despierta a todos y pelean.
-     *  - `huye`: el último que queda en pie, si tiene menos de `ultimo` de vida, escapa; cualquiera con menos de
-     *    `cualquiera`, también.
+     *  - `huye` *(Santi, 2026-11-30: "un bandido solo huye cuando tiene 30 de vida o menos y está solo")*: escapa el
+     *    que tiene `vida` o menos y no le queda otro peleando. Si quedas a `margen` del alcance de su arma, se planta y te
+     *    tira hasta que sales de su alcance; ahí vuelve a escapar *(Santi: "la cantidad de distancia debería depender
+     *    del arma")*. 🔁 Antes: cualquiera con menos de 20, el último con menos
+     *    de 60.
      *  - `botin`: lo de cada campamento *(Santi: "En A en vez de rifles ponle el cajón de municiones. En la B pondría la
      *    misma mercadería que A pero agregaría un barril de polvora")*: `bultos` (a la carga, como lo de las carretas: van
      *    al perista; frías, nadie las denuncia) con su valor entre los dos números. La plata es `oro` del grupo.
@@ -243,7 +246,7 @@ export const CAMPO = {
       sentidos: { cono: 0.95, vista: 30, cerca: 2.2, lejos: 0.45, moviendo: 1.5, agachado: 0.45, montado: 1.5, mira: 0.35, sentados: 0.4,
         memoria: 4, olvido: 0.15, oido: 0.55, pisadas: { aPie: 5, trote: 20, galope: 40 }, alrededor: { angulo: 0.5, cada: 9 } },
       guardia: { ronda: 6, vel: 0.8 },
-      huye: { ultimo: 60, cualquiera: 20 },
+      huye: { vida: 30, margen: 0.9 },
       botin: {
         contrabandistas: { bultos: ['whisky', 'municion'] },
         salteadores: { bultos: ['whisky', 'municion', 'polvora'] },

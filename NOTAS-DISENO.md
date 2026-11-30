@@ -21099,6 +21099,13 @@ obstáculos dados vuelta en el galope y la huida.
   antes de salir (rodea cerros, sierra y agua sin vado), de a 6 ms por cuadro. Si no hay camino, te avisa. Los bandidos
   a menos de 40 m lo oyen (media sospecha). Probado desde 63 lugares al azar: llegó siempre.
 
+- ✅ **Los bandidos no escapan mientras tengan compañeros** *(Santi: "un bandido solo huye cuando tiene 30 de vida o
+  menos y está solo")* (`huye.vida`). 🔁 Antes: cualquiera con menos de 20, el último con menos de 60.
+- ✅ **El que escapa se planta si lo alcanzas** *(Santi: "la cantidad de distancia debería depender del arma, cuando
+  tenga un poco más del margen mínimo para que la bala llegue se planta y dispara hasta que te vayas del rango")*: al
+  90% del alcance de su arma (`huye.margen`) se da vuelta y tira; fuera de su alcance vuelve a escapar. Medido:
+  escopeta 12,5 m, revólver 17 m, Winchester 21,5 m. Sin arma, sólo escapa.
+
 ⚠️ Sin probar: el caballo subiendo a una meseta por su subida; cómo suena el silbido; la guardia de noche, poco medida.
 ⏭️ Sigue: lo que Santi diga del campo (terminar el campo antes de volver al tren).
 

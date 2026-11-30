@@ -18,6 +18,8 @@ Detalle en NOTAS-DISENO (2026-11-29 al 2026-11-30):
   **flecha roja** de dónde vino el tiro, y **vista alejada siempre a caballo**.
 - **[H] silbarle al caballo** (`CAMPO.silbido`): hasta 230 m, busca el camino, los bandidos cerca lo oyen.
 - Lomas del sureste redibujadas; piernas que no se movían, arregladas.
+- **La huida de los bandidos** (`huye`): sólo con 30 de vida o menos y solos; si los alcanzas, se plantan al 90% del
+  alcance de su arma y tiran hasta que sales de su alcance.
 
 ⚠️ Sin probar: el caballo subiendo a una meseta; el sonido del silbido; la guardia de noche.
 ⏭️ **Sigue**: lo que Santi pida del campo. Nada al tren hasta terminar el campo.

@@ -673,7 +673,9 @@ export function crearEscopeteros({ carretas, C, PROF, audio, decir, T, james, he
       if (pega) {
         b.fin = true;
         const r = danioEnColumna({ deJugador: false, lejos: b.recorrido / b.alcance, factor: b.factor, baja: baja && b.aPie ? (col) => baja(b.px, b.py, col) : null }, yo.columna, 'jugador');
-        if (r.tapada) audio.play('hitWall'); else herirJames(r.puntos, b.perdigon);
+        // (🛡️ 2026-11-30: con de dónde tiró —sus pies—: si estás pegado a algo de su lado no te pega, y si te pega, la
+        // marca del borde de la pantalla dice de dónde vino. Ver herirJames en campoScene.)
+        if (r.tapada) audio.play('hitWall'); else herirJames(r.puntos, b.perdigon, { x: b.px, y: b.py });
       }
       else if (pi) { b.fin = true; audio.play('hitWall'); }
     }
@@ -795,7 +797,7 @@ export function crearEscopeteros({ carretas, C, PROF, audio, decir, T, james, he
       out.push({ y: ordenJunto(c, e.bajado), draw: () => {
         const nuevo = { arma: e.arma, empuna: e.oculto || e.camina ? 0 : 1, funda: false, aspecto: aspectoDe(e, 'guardia') };
         if (e.oculto && !e.camina) nuevo.piernas = 'agachado'; else if (!e.camina) nuevo.piernas = 'quieto';
-        const fig = dibujarPersona(r, { tipo: 'guardia', x: e.bajado.x, pies: e.bajado.y, angulo: e.mira, interior: true, luz: noche ? -1 : 0, fase: e.camina ? e.fase / 4 : null, modo: 'caminar', nuevo });
+        const fig = dibujarPersona(r, { tipo: 'guardia', x: e.bajado.x, pies: e.bajado.y, angulo: e.mira, interior: true, luz: noche ? -1 : 0, fase: e.camina ? e.fase : null, modo: 'caminar', nuevo });   // (🔁 sin `/ 4`: patinaba)
         // (El tambor que se llena, sólo mientras carga de verdad: escondido. Caminando, la carga está en pausa.)
         if (e.recarga > 0 && e.plan === 'escondido' && fig) dibujarAviso(r, e.bajado.x, fig.arriba, 'recarga', 1 - e.recarga / (e.recargaTotal || 1));
       } });

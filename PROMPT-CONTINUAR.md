@@ -7,7 +7,22 @@ así que confiá en ellos más que en cualquier cosa que yo te diga de memoria.
 `NOTAS-DISENO.md` es grande (11.000 líneas): usá Grep para ir a la sección que
 necesites en vez de leerlo entero cada vez.
 
-## LO ÚLTIMO (2026-11-27 al 2026-11-29): VIAJE RÁPIDO, CAMPAMENTOS DE PASO, DINAMITA Y TIROTEO DEL CAMPO
+## LO ÚLTIMO (2026-11-29 al 2026-11-30): BANDIDOS, SIGILO, [SHIFT] Y EL SILBIDO
+
+Detalle en NOTAS-DISENO (2026-11-29 al 2026-11-30):
+- **Dos campamentos de bandidos** (`src/world/acampados.js`, `CAMPO.acampados.bandidos`): contrabandistas (se mudan)
+  y salteadores del Malpaís (guarida fija, uno tira dinamita). Bolsillos de $5-20, botín, y **nunca se vacía el campo**
+  (`cadena`).
+- **Sigilo como en el tren** (`sentidos`): cono, sospecha visible, oído por cómo vas; los sentados ven el 40%.
+- **[SHIFT] para cubrirse** (`CAMPO.cubrirse`), más cajas, barriles, carreta y rocas en los campamentos, flanqueo corto,
+  **flecha roja** de dónde vino el tiro, y **vista alejada siempre a caballo**.
+- **[H] silbarle al caballo** (`CAMPO.silbido`): hasta 230 m, busca el camino, los bandidos cerca lo oyen.
+- Lomas del sureste redibujadas; piernas que no se movían, arregladas.
+
+⚠️ Sin probar: el caballo subiendo a una meseta; el sonido del silbido; la guardia de noche.
+⏭️ **Sigue**: lo que Santi pida del campo. Nada al tren hasta terminar el campo.
+
+## ANTES (2026-11-27 al 2026-11-29): VIAJE RÁPIDO, CAMPAMENTOS DE PASO, DINAMITA Y TIROTEO DEL CAMPO
 
 Detalle en NOTAS-DISENO (2026-11-27 al 2026-11-29):
 - **Viaje rápido** a los pueblos (`CAMPO.viaje`), desde el mapa o el poste.

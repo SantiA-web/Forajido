@@ -405,6 +405,18 @@ function piezaObjeto(dibujo, base, claro, oscuro) {
         p(cx - 9, cy + 2, 4, 12, tono(base, 0.76));
         break;
 
+      case 'barril':                       // 🏴 la pólvora de los salteadores: panzón, con dos aros y la marca
+        p(cx - 14, cy - 18, 28, 36, NEGRO);
+        p(cx - 16, cy - 12, 32, 24, NEGRO);
+        p(cx - 12, cy - 16, 24, 32, '#6a4a2e');
+        p(cx - 14, cy - 10, 28, 20, '#6a4a2e');
+        p(cx - 12, cy - 16, 24, 3, '#8a6a46');
+        p(cx - 14, cy - 9, 28, 2, '#3a3430');
+        p(cx - 14, cy + 7, 28, 2, '#3a3430');
+        p(cx - 4, cy - 3, 8, 6, '#1e1a16');
+        p(cx - 3, cy - 2, 6, 4, '#c8b48a');
+        break;
+
       case 'estuche':                      // tapa, bisagra y broche
         caja(0, 0, 40, 18, oscuro, null);
         p(cx - 18, cy - 7, 36, 7, base);

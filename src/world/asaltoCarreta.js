@@ -780,7 +780,7 @@ export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audi
     for (const id in volviendo) {
       const V = volviendo[id];
       const caminando = (p, ent) => ({ y: p.y, draw: () => dibujarPersona(r, { tipo: 'pasajero', x: p.x, pies: p.y, angulo: p.mira, interior: true, luz: noche ? -1 : 0,
-        fase: p.fase / 4, modo: 'caminar', nuevo: { arma: null, funda: false, aspecto: aspectoDe(ent, 'pasajero') } }) });
+        fase: p.fase, modo: 'caminar', nuevo: { arma: null, funda: false, aspecto: aspectoDe(ent, 'pasajero') } }) });   // (🔁 sin `/ 4`: patinaba)
       if (V.cond && enVista(V.cond.x, V.cond.y)) out.push(caminando(V.cond, conductores[id] || (conductores[id] = {})));
       for (const p of V.pasajeros) if (!p.adentro && !p.muerto && enVista(p.x, p.y)) out.push(caminando(p, p.ent));
     }
@@ -801,7 +801,7 @@ export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audi
       } else if (b && escondido(c) && enVista(b.x, b.y)) {
         const P = defensas[c.id].cond;
         out.push({ y: b.y, draw: () => dibujarPersona(r, { tipo: 'pasajero', x: b.x, pies: b.y, angulo: P.mira ?? Math.PI / 2, interior: true, luz: noche ? -1 : 0,
-          fase: P.camina ? P.fase / 4 : null, modo: 'caminar', nuevo: { arma: null, funda: false, aspecto, ...(P.camina ? {} : { piernas: 'agachado' }) } }) });
+          fase: P.camina ? P.fase : null, modo: 'caminar', nuevo: { arma: null, funda: false, aspecto, ...(P.camina ? {} : { piernas: 'agachado' }) } }) });
       } else if (b && !(volviendo[c.id] && volviendo[c.id].cond) && enVista(b.x, b.y)) {
         out.push({ y: b.y, draw: () => dibujarPersona(r, { tipo: 'pasajero', x: b.x, pies: b.y, angulo: Math.atan2(yo.y - b.y, yo.x - b.x), interior: true, luz: noche ? -1 : 0,
           nuevo: { arma: null, funda: false, aspecto, piernas: 'quieto', brazos: 'arriba' } }) });

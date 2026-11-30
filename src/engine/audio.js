@@ -335,6 +335,17 @@ export function createAudio() {
       noise({ duration: 0.07, cutoff: 3000, endCutoff: 1200, gain: 0.045, type: 'bandpass', q: 2.4 });
     },
 
+    /**
+     * 🐎 JAMES LE SILBA AL CABALLO (2026-11-30): dos notas con los dedos, la segunda sube y se corta. Seno puro con
+     * un poco de aire, para que no suene a silbato de guardia.
+     */
+    silbido() {
+      tone({ from: 1800, to: 2300, duration: 0.16, gain: 0.07, type: 'sine' });
+      tone({ from: 2300, to: 2250, duration: 0.08, gain: 0.06, type: 'sine', delay: 0.15 });
+      tone({ from: 1700, to: 2600, duration: 0.22, gain: 0.08, type: 'sine', delay: 0.3 });
+      noise({ duration: 0.5, cutoff: 2600, endCutoff: 2200, gain: 0.015, type: 'bandpass', q: 3, delay: 0.02 });
+    },
+
     scream() {
       tone({ from: 900, to: 420, duration: 0.42, gain: 0.16, type: 'sawtooth' });
       tone({ from: 1350, to: 600, duration: 0.36, gain: 0.08, type: 'triangle', delay: 0.05 });

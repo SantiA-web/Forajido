@@ -78,6 +78,17 @@ export function crearDinamitaCampo({ D, PROF, audio, normalEnElCamino, explotar 
     return true;
   }
 
+  /**
+   * 🏴 La que tira otro (un salteador, 2026-11-29): desde sus pies hacia `meta`, a pie, con `mecha` segundos que le
+   * quedan (la encendió antes). Vuela y cae igual que la tuya.
+   */
+  function tirarDe(desde, meta, mecha) {
+    const f = destino(desde, meta, true), d = Math.hypot(f.x - desde.x, (f.y - desde.y) / PROF);
+    vuelan.push({ x0: desde.x, y0: desde.y, x1: f.x, y1: f.y, t: 0, dura: Math.max(0.15, d / D.velocidad), alto: D.arco.minimo + d * D.arco.alto, mecha, desdeAlto: D.mano });
+    audio.play('swing');
+    return true;
+  }
+
   function estallar(x, y) {
     humos.push({ x, y, t: 0, semilla: ++cuenta });
     audio.play('explosion');
@@ -417,7 +428,7 @@ export function crearDinamitaCampo({ D, PROF, audio, normalEnElCamino, explotar 
   function dibujarEnMano(ctx, x, y, reloj) { if (mano) cartucho(ctx, x, y, mano.mecha, reloj); }
 
   return {
-    encender, tirar, actualizar, cosas, dibujarArco, dibujarEnMano, destino,
+    encender, tirar, tirarDe, actualizar, cosas, dibujarArco, dibujarEnMano, destino,
     get encendida() { return !!mano; }, get mecha() { return mano ? mano.mecha : 0; },
     /** Lo que está por explotar (para que se alejen los que la ven). */
     get enElSuelo() { return suelo; }, get vuelan() { return vuelan; }, get humos() { return humos; },

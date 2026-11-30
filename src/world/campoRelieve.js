@@ -15,6 +15,8 @@
  */
 import { ACHATA } from './destinos.js';
 import { suavizar, aSegmento, normalAchatada } from './campoVias.js';
+import { PALETA, sombrear } from '../engine/paleta.js';
+import { CONFIG } from '../data/config.js';
 
 const COLOR = {
   meseta: { cara: '#9a6a48', caraSombra: '#7e5338', veta: '#6e4630', tapa: '#c8955f', borde: '#e0b07a' },
@@ -25,7 +27,7 @@ const COLOR = {
   agua: '#4f7fa8', aguaBrillo: '#7fa8c8', orilla: '#9a8058', vado: '#86a8b8', vadoPiedra: '#b8a07a',
   arroyoOrilla: '#7a5a3c', arroyoFondo: '#b39066', arroyoPiedra: '#8e7456',
   camino: '#d4b88c', huella: '#9a7a52',
-  loma: '#d4b88c', lomaSombra: '#a8865e',
+  loma: '#d4b88c',
   tunel: '#140e0a', tunelPiedra: '#8a7a68',
 };
 
@@ -180,20 +182,52 @@ export function armarRelieve(plano, aMundo, R) {
     ctx.stroke();
   }
   /** Lo que va en el suelo (se pinta una vez por pedazo): lomas, ríos y vados, arroyos, caminos. */
-  function pintarSuelo(ctx, x0, y0, lado) {
+  // 🏔️ (Los colores de la loma son los de la textura de la arena —la sombra 36, la cima 38— y de noche bajan los mismos
+  // escalones que el suelo: si no, de noche la sombra quedaba más clara que la tierra de al lado.)
+  const LOMA = [36, 35, 38];
+  function pintarSuelo(ctx, x0, y0, lado, noche = false) {
+    const [lomaSombra, lomaSombraHonda, lomaLuz] = LOMA.map((i) => PALETA[noche ? sombrear(i, CONFIG.tresCuartos.sueloNoche) : i]);
     const x1 = x0 + lado, y1 = y0 + lado;
     // Las lomas: lomitas sueltas, cada una con su lado de sombra.
+    // 🔁 (2026-11-30, Santi: "se parece bastante a la textura esa de sal… se ve horrible". Eran platos lisos, claros, que
+    // tapaban el suelo de siempre: parecían salinas. Ahora la loma es sólo el borde de luz y el de sombra, con los colores
+    // del mismo suelo —en el medio se sigue viendo su textura—: abajo, la falda de acá, una media luna más oscura (y
+    // más honda en el pie); arriba, la cima, una media luna clara. Cada una son dos o tres bultos juntos, para que no sea
+    // un óvalo, y no en todas las casillas, para que haya llano entre ellas.)
     for (const l of lomas) {
-      if (!tocaCaja(l.caja, x0 - 60, y0 - 60, x1 + 60, y1 + 60)) continue;
-      const P = 90;
-      for (let gx = Math.floor((x0 - 60) / P); gx <= Math.ceil((x1 + 60) / P); gx++) {
-        for (let gy = Math.floor((y0 - 60) / (P * 0.6)); gy <= Math.ceil((y1 + 60) / (P * 0.6)); gy++) {
+      if (!tocaCaja(l.caja, x0 - 80, y0 - 80, x1 + 80, y1 + 80)) continue;
+      const P = 110;
+      for (let gx = Math.floor((x0 - 80) / P); gx <= Math.ceil((x1 + 80) / P); gx++) {
+        for (let gy = Math.floor((y0 - 80) / (P * 0.6)); gy <= Math.ceil((y1 + 80) / (P * 0.6)); gy++) {
           const h1 = hash(gx, gy), h2 = hash(gy, gx, 3);
+          if (hash(gx, gy, 5) < 0.4) continue;
           const x = (gx + h1) * P, y = (gy + h2) * P * 0.6;
           if (!dentro(l.pts, x, y)) continue;
-          const rx = 30 + h1 * 26, ry = rx * 0.32;
-          ctx.fillStyle = COLOR.lomaSombra; ctx.beginPath(); ctx.ellipse(x, y + 3, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = COLOR.loma; ctx.beginPath(); ctx.ellipse(x - 2, y - 1, rx * 0.94, ry * 0.9, 0, 0, Math.PI * 2); ctx.fill();
+          const rx = 34 + h1 * 30, ry = rx * 0.36;
+          const bultos = [[0, 0, 1]];
+          for (let k = 0, n = 1 + Math.floor(hash(gx, gy, 6) * 2); k < n; k++) {
+            const s = hash(gx + k, gy, 7) < 0.5 ? -1 : 1;
+            bultos.push([s * rx * (0.35 + hash(gx, gy + k, 8) * 0.3), (hash(gx, gy, 9 + k) - 0.5) * ry * 0.8, 0.55 + hash(gx + k, gy, 11) * 0.25]);
+          }
+          // (Una media luna de toda la loma junta: los bultos de afuera menos los mismos corridos `dy`. En un lienzo
+          // aparte, así entre dos bultos no queda una raya: es una sola forma.)
+          const bx = Math.floor((x - rx * 1.8) * 2) / 2, by = Math.floor((y - ry * 2) * 2) / 2, bw = rx * 3.6, bh = ry * 4;
+          const tmp = lienzoLoma(Math.ceil(bw * 2), Math.ceil(bh * 2)), t = tmp.getContext('2d');
+          const luna = (color, sube, ex, ey, dy, achica) => {
+            t.setTransform(1, 0, 0, 1, 0, 0); t.clearRect(0, 0, tmp.width, tmp.height);
+            t.setTransform(2, 0, 0, 2, -bx * 2, -by * 2);
+            t.globalCompositeOperation = 'source-over'; t.fillStyle = color; t.beginPath();
+            for (const [ox, oy, s] of bultos) { t.moveTo(x + ox + rx * s * ex, y + oy + sube); t.ellipse(x + ox, y + oy + sube, rx * s * ex, ry * s * ey, 0, 0, Math.PI * 2); }
+            t.fill();
+            t.globalCompositeOperation = 'destination-out'; t.beginPath();
+            for (const [ox, oy, s] of bultos) { t.moveTo(x + ox + rx * s * ex * achica, y + oy + sube + dy); t.ellipse(x + ox, y + oy + sube + dy, rx * s * ex * achica, ry * s * ey * achica, 0, 0, Math.PI * 2); }
+            t.fill();
+            t.globalCompositeOperation = 'source-over';
+            ctx.drawImage(tmp, 0, 0, Math.ceil(bw * 2), Math.ceil(bh * 2), bx, by, Math.ceil(bw * 2) / 2, Math.ceil(bh * 2) / 2);
+          };
+          luna(lomaSombra, 0, 1, 1, -ry * 0.45, 1);
+          luna(lomaSombraHonda, ry * 0.08, 0.9, 0.92, -ry * 0.3, 1);
+          luna(lomaLuz, -ry * 0.35, 0.7, 0.55, ry * 0.4, 1.05);
         }
       }
     }
@@ -419,6 +453,15 @@ function ruido(x, y, semilla) {
   const v = (i, j) => hash(ix + i, iy + j, semilla);
   const a = v(0, 0) + (v(1, 0) - v(0, 0)) * sx, b = v(0, 1) + (v(1, 1) - v(0, 1)) * sx;
   return a + (b - a) * sy;
+}
+
+/** 🏔️ Un lienzo aparte para pintar una loma (ver `pintarSuelo`), que se usa una y otra vez. */
+let LOMA = null;
+function lienzoLoma(w, h) {
+  if (!LOMA) LOMA = document.createElement('canvas');
+  if (LOMA.width < w) LOMA.width = w;
+  if (LOMA.height < h) LOMA.height = h;
+  return LOMA;
 }
 
 function hash(a, b, c = 0) {

@@ -21053,6 +21053,57 @@ obstáculos dados vuelta en el galope y la huida.
 
 ---
 
+## ✅ 2026-11-29 al 2026-11-30: LOS BANDIDOS DEL CAMPO, EL SIGILO, CUBRIRSE CON [SHIFT] Y SILBARLE AL CABALLO
+
+- ✅ **Dos campamentos de bandidos** (`world/acampados.js`, `CAMPO.acampados.bandidos`; Santi aprobó mis
+  recomendaciones salvo el botín y las cadenas, que cambió él):
+  - los **contrabandistas**, escondidos en el sur de las Lomas, junto al vado del este; van y vienen con su agenda
+    (`agenda`, 7 días la vuelta) y se mudan (`otra`) si se te escapa uno. Botín: cajón de whisky y cajón de munición
+    *(Santi: munición en vez de rifles)*;
+  - los **salteadores del Malpaís**, en su guarida fija en el borde de las barrancas: lo mismo más un barril de pólvora
+    y el cofre; uno lleva dinamita y la tira (el de escopeta o uno de revólver, al azar; el del Winchester nunca;
+    `dinamitaCampo.tirarDe`).
+  - Todos llevan **$5 a $20 en el bolsillo** (`bolsillo`) y se registran con [E].
+  - Te avisan antes de tirar (`aviso`); si ya pelearon contigo, tiran de una. De noche duerme todo el campamento menos
+    uno de guardia que da la vuelta al fuego.
+  - **Nunca se vacía el campo** *(Santi: "jamás puede quedar el campo sin campamento de bandidos de forma permanente")*:
+    si se escapa uno, a los `vuelven` días están de nuevo con más gente; si los matas a todos, a los `vacia` días llega
+    otra banda; si les robas, a los `rehace` días juntaron otro botín (`cadena`).
+- ✅ **Las balas a los contrabandistas sí pegaban**: el problema eran varios bandidos encimados en el mismo reparo
+  (`pelea.separa`). **Caminaban sin mover las piernas**: arreglado (también en escopeteros y asaltos).
+- ✅ **Las lomas del sureste** *(Santi: "se ve horrible")*: redibujadas como medialunas con sombra y luz, de día y de
+  noche (`campoRelieve.pintarSuelo`).
+- ✅ **Sigilo como en el tren** *(Santi: "no puede ser que estén de espaldas y aún así me ven a varios metros, esto
+  debería ser como en el tren: que se pueda usar sigilo, el mismo sistema de vista y oído")* (`sentidos`):
+  - cada bandido mira para un lado y te ve dentro de su cono (el del tren), hasta 30 m de día y 15 de noche, si nada lo
+    tapa;
+  - la sospecha sube como en el tren y se ve sobre su cabeza; con media se dan vuelta a mirarte;
+  - te oyen caminar a 5 m, al trote a 20 y al galope a 40; agachado, nada;
+  - los sentados al fuego ven el 40% (`sentados`, número mío: sentados en ronda siempre había uno mirando para tu
+    lado y te notaban desde todos lados); el de guardia ve entero.
+  - Medido: quieto a la vista tardan 3 a 5 s en notarte; detrás de una roca o la carreta, nunca.
+- ✅ **Más coberturas en los campamentos** *(Santi: "no solo sumés piedras, sino también cosas del campamento")*: la
+  carreta de los contrabandistas, cajas y barriles en los dos (`ARMADO`), y rocas y un mojón alrededor (`rocas`).
+- ✅ **[SHIFT] para cubrirse, como en el tren** *(Santi: "no existe el shift para las coberturas")* (`CAMPO.cubrirse`): a
+  pie, al lado de una piedra, tronco, caja, barril, carpa o carreta, te pegas agachado. Los que están del otro lado no te
+  ven ni te pegan; los que te rodean, sí. Con clic derecho te asomas; sin asomarte no se tira.
+- ✅ **Los que rodean no se van lejos** *(Santi: "con tal de rodearme se van bastante lejos")*: sólo reparos a menos de
+  15 m del fuego y 10 m de donde están (`flanco`).
+- ✅ **De dónde vino el tiro** *(Santi: "me bajan vida estando detrás de algo que me cubre y no entiendo de dónde")*: si
+  te pega alguien fuera de la pantalla, una flecha roja en el borde, de su lado (`marca`).
+- ✅ **A caballo, la vista siempre alejada** *(Santi: "quiero que SIEMPRE esté la vista alejada (salvo que apunte con
+  click derecho)")*.
+- ✅ **Silbarle al caballo con [H]** *(Santi: "el caballo te puede escuchar a unas tres pantallas grandes"; "que el
+  silbido sea un área pequeña, no algo exacto… si el jugador se mueve el caballo no lo persigue")* (`CAMPO.silbido`):
+  hasta 230 m; va al trote a un lugar libre al azar a menos de 4 m de donde silbaste y ahí se queda. Busca el camino
+  antes de salir (rodea cerros, sierra y agua sin vado), de a 6 ms por cuadro. Si no hay camino, te avisa. Los bandidos
+  a menos de 40 m lo oyen (media sospecha). Probado desde 63 lugares al azar: llegó siempre.
+
+⚠️ Sin probar: el caballo subiendo a una meseta por su subida; cómo suena el silbido; la guardia de noche, poco medida.
+⏭️ Sigue: lo que Santi diga del campo (terminar el campo antes de volver al tren).
+
+---
+
 ## Pendientes del concepto original (sin fase asignada todavía)
 
 Campamento, historia principal, fama, compañeros y sus relaciones, caballos,

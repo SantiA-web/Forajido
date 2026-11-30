@@ -110,8 +110,9 @@ export function createCampoScene(services) {
   /** Donde termina una línea con mesa giratoria (San Cristóbal): el pozo con su puente que gira. */
   const MESAS = PLANO.lineas.filter((l) => l.vuelta === 'mesa').map((l) => { const p = l.puntos[l.puntos.length - 1]; return [deX(p[0]), deY(p[1])]; });
   /** Lo que no se mueve, pintado una vez por pedazo: el suelo del relieve, las vías y lo que va debajo. */
-  const pintarFijo = crearPintor((c, x0, y0, lado) => {
-    relieve.pintarSuelo(c, x0, y0, lado);
+  // (🏔️ Uno de día y otro de noche: las lomas cambian de color con la luz, como el suelo.)
+  const pintorFijo = (noche) => crearPintor((c, x0, y0, lado) => {
+    relieve.pintarSuelo(c, x0, y0, lado, noche);
     for (const [mx, my] of MESAS) {
       c.fillStyle = '#6e655c'; c.beginPath(); c.ellipse(mx, my, 70, 70 * PROF, 0, 0, Math.PI * 2); c.fill();
       c.fillStyle = '#4a4038'; c.beginPath(); c.ellipse(mx, my + 3, 62, 62 * PROF, 0, 0, Math.PI * 2); c.fill();
@@ -119,6 +120,8 @@ export function createCampoScene(services) {
     dibujarVias(c, red, { x: x0, y: y0 }, lado, lado, (a, b) => relieve.debajoDeLaVia(c, a, b));
   }, (x0, y0, lado) => relieve.hayAlgo(x0, y0, lado) || red.tramosEn(x0 - 60, y0 - 60, x0 + lado + 60, y0 + lado + 60).length > 0
     || MESAS.some(([mx, my]) => mx > x0 - 80 && mx < x0 + lado + 80 && my > y0 - 80 && my < y0 + lado + 80));
+  const pintoresFijos = { dia: pintorFijo(false), noche: pintorFijo(true) };
+  const pintarFijo = (ctx, cam, w, h, noche) => pintoresFijos[noche ? 'noche' : 'dia'](ctx, cam, w, h);
 
   // 🏚️ Los lugares, del plano. Los nombres de los pueblos, del mapa de papel.
   const nombreDe = (id) => (REGION.lugares.find((l) => l.id === id) || {}).nombre || id;
@@ -190,16 +193,9 @@ export function createCampoScene(services) {
     if (yo.aPie) return 1;
     // Apuntando (clic derecho), la de cerca: se prefiere puntería.
     if (input.mouse.right) return 1;
-    // Cerca de un lugar tranquilo, la de cerca.
-    for (const l of LUGARES) {
-      if (!['pueblo', 'granja', 'campamento'].includes(l.id)) continue;
-      const rad = (CAMPO.radios[l.id] || 200) * L.cercaDeLugar;
-      if (Math.hypot(l.x - yo.x, (l.y - yo.y) / PROF) < rad) return 1;
-    }
-    // Arriba de lo alto o al galope, la de lejos.
-    if (yo.sobre || yo.alto > 0) return L.lejos;
-    if (yo.galope) return L.lejos;
-    return 1;
+    // 🐎 (🔁 2026-11-30, Santi: "al estar sobre el caballo quiero que SIEMPRE esté la vista alejada (salvo que apunte con
+    // click derecho)". Antes al trote, cerca de un pueblo, una granja o tu campamento, volvía la de cerca.)
+    return L.lejos;
   }
   function moverLupa(dt) {
     const L = CAMPO.lupa, pide = lupaQuePide();
@@ -289,7 +285,7 @@ export function createCampoScene(services) {
   const carretas = crearCarretas({ relieve, PROF, C: CAMPO.carretas, galope: HORSES.criollo.sprintSpeed, segundosPorParte: CAMPO.segundosPorParte, partida: () => guardado() });
   /** 🔫 Asaltarlas (world/asaltoCarreta.js, CAMPO.carretas.asalto). */
   const asalto = crearAsaltoCarreta({ carretas, C: CAMPO.carretas, PROF, g: () => gameState, decir: (t, v) => decir(t, v), menu, TC, audio, subirFama,
-    james: () => dondeEstaJames(), herirJames: (p, perdigon) => herirJames(p, perdigon), galope: HORSES.criollo.sprintSpeed,
+    james: () => dondeEstaJames(), herirJames: (...a) => herirJames(...a), galope: HORSES.criollo.sprintSpeed,
     piedra: (x0, y0, x1, y1, b) => piedraEnElTiro(x0, y0, x1, y1, b), pierde: CAMPO.dinamita.pierde,
     // (🛡️ La cobertura baja delante de alguien: ver bajaDelante.)
     baja: (sx, sy, col) => bajaDelante(sx, sy, col),
@@ -326,7 +322,18 @@ export function createCampoScene(services) {
     // (🔁 Juez: lo mismo que bloquea esperar —un asalto, una carreta defendiéndose, carnear— y no con una pelea.)
     puedePasarParte: () => !espera && !carneo && !dinamita.encendida && !dinamita.vuelan.length && !dinamita.enElSuelo.length && !(CAMPO.carretas.activa && (asalto.ahora || Object.keys(asalto.defensas).length))
       && !(acampados && acampados.peleando()),
-    tapa: (J, x, y) => !!piedraEnElTiro(J.x, J.pecho, x, y, { alto: !J.aPie, sx: J.x, sy: J.pecho, largo: Math.hypot(x - J.x, y - J.pecho) }) });
+    tapa: (J, x, y) => !!piedraEnElTiro(J.x, J.pecho, x, y, { alto: !J.aPie, sx: J.x, sy: J.pecho, largo: Math.hypot(x - J.x, y - J.pecho) }),
+    // (🏴 Los bandidos te notan como los animales: por cómo vas, y metido en una mata no te ven.)
+    // (👁️ 2026-11-30: y para los sentidos de los bandidos, como en el tren —BA.sentidos—: cómo vas, si te movés, si vas
+    // agachado o montado, y `cubre(x, y)`: si estás pegado a algo que te tapa de alguien parado ahí.)
+    comoVa: () => { const modo = comoVoy(); return { ...CAMPO.caza.sentidos.como[modo], modo, oculto: !!(yo.aPie && yo.arbusto),
+      mueve: yo.vel > 0, agachado: modo === 'agachado' || modo === 'agachadoQuieto', montado: !yo.aPie, cubre: (x, y) => cubiertoDe(x, y) }; },
+    vistaDeNoche: CAMPO.caza.sentidos.noche,
+    // (🧨 La dinamita del salteador: vuela y explota como la tuya. `gastado`: lo que ardió la mecha en su mano.)
+    tirarDinamita: (desde, meta, gastado) => dinamita.tirarDe(desde, meta, Math.max(0.3, CAMPO.dinamita.mecha - gastado)),
+    // (🏴 La que le encuentras en el bolsillo: si te cabe.)
+    darDinamita: () => { const cd = gameState.campo; if (cd.dinamita == null) cd.dinamita = CAMPO.dinamita.lleva; if (cd.dinamita >= CAMPO.dinamita.max) return false; cd.dinamita += 1; return true; },
+    bultosMax: CAMPO.carretas.asalto.bultosMax });
 
   /**
    * 🛞 Dónde puede estar una carreta (para el rodeo y para la que escapa campo traviesa): sin piedra ni mata, en el
@@ -366,8 +373,12 @@ export function createCampoScene(services) {
    * perdigones del mismo tiro. En 0, caes herido: te esposan ahí mismo y vas preso, como en el tren; lo que llevabas en
    * el caballo se pierde.
    */
-  function herirJames(puntos, perdigon) {
+  // (🛡️ `desde`: los pies del que tiró —{ x, y }—. Si estás pegado a algo del lado de él, la bala queda ahí. Si te pega,
+  // queda anotado de dónde vino, para la marca del borde de la pantalla —ver `dibujarDeDonde`—.)
+  function herirJames(puntos, perdigon, desde = null) {
     if (yo.caido) return;
+    if (desde && cubiertoDe(desde.x, desde.y)) { audio.play('hitWall'); return; }
+    if (desde) yo.tiroDe = { x: desde.x, y: desde.y, t: CAMPO.cubrirse.marca };
     if (yo.invuln > 0 && !(perdigon && perdigon === yo.perdigon)) return;
     if (yo.invuln <= 0) yo.invuln = CAMPO.carretas.guardias.james.invulnerable;
     yo.perdigon = perdigon;
@@ -410,13 +421,27 @@ export function createCampoScene(services) {
       }
       lista.push({ x, y, tipo, golpeado: false });
     }
+    // 🪨 (2026-11-30: las piedras de alrededor de cada campamento de bandidos —CAMPO.acampados.bandidos.rocas—, las de
+    // esta celda.)
+    for (const ro of rocasDeCampamentos()) if (Math.floor(ro.x / O.celda) === cx && Math.floor(ro.y / O.celda) === cy) lista.push({ x: ro.x, y: ro.y, tipo: ro.tipo, golpeado: false });
     celdas.set(clave, lista);
     return lista;
+  }
+  let rocasFijas = null;
+  /** 🪨 Las piedras de alrededor de cada parada de los bandidos (de su agenda, también `otra`), en el mundo. */
+  function rocasDeCampamentos() {
+    if (rocasFijas) return rocasFijas;
+    const R = (CAMPO.acampados.bandidos && CAMPO.acampados.bandidos.rocas) || {};
+    rocasFijas = CAMPO.acampados.grupos.filter((gr) => gr.bandidos && R[gr.tipo]).flatMap((gr) => gr.agenda.filter((p) => p.en)
+      .flatMap((p) => [p.en, ...(p.otra ? [p.otra] : [])])
+      .flatMap((e) => R[gr.tipo].map(([dx, dy, tipo]) => ({ x: deX(e[0]) + dx, y: deY(e[1]) + dy, tipo }))));
+    return rocasFijas;
   }
   let paradasFijas = null;
   /** Dónde paran los campamentos de paso (todas las paradas de la agenda, cualquier día). */
   function paradasDeCampamentos() {
-    if (!paradasFijas) paradasFijas = CAMPO.acampados.grupos.flatMap((gr) => gr.agenda.filter((p) => p.en).map((p) => ({ x: deX(p.en[0]), y: deY(p.en[1]) })));
+    // (🏴 También el lugar adonde se mudan los contrabandistas, `otra`.)
+    if (!paradasFijas) paradasFijas = CAMPO.acampados.grupos.flatMap((gr) => gr.agenda.filter((p) => p.en).flatMap((p) => [p.en, ...(p.otra ? [p.otra] : [])]).map((e) => ({ x: deX(e[0]), y: deY(e[1]) })));
     return paradasFijas;
   }
   function tipoDeObstaculo(h, verdor) {
@@ -607,6 +632,7 @@ export function createCampoScene(services) {
     if (input.wasPressed('KeyM')) { mapaAbierto = true; audio.play('cover'); return; }
 
     if (!carneo && input.wasPressed('KeyF')) bajarOSubir();
+    if (!carneo && yo.aPie && !yo.caido && input.wasPressed('KeyH')) silbar();
     yo.invuln = Math.max(0, yo.invuln - dt);
     // 🩸 Caído: no te mueves; a los `caido` segundos, preso.
     if (yo.caido) {
@@ -624,6 +650,9 @@ export function createCampoScene(services) {
       }
       return;
     }
+    if (yo.tiroDe) yo.tiroDe.t -= dt;   // (🔴 la marca de dónde te tiraron se apaga)
+    if (yo.aPie && caballo && caballo.busca) buscarCamino();
+    if (yo.aPie && caballo && caballo.va) andarCaballo(dt);
     if (carneo) carnear(dt); else if (yo.aPie) moverAPie(dt); else moverme(dt);
     moverLupa(dt);
     moverAnimales(dt);
@@ -934,7 +963,14 @@ export function createCampoScene(services) {
     const P = CAMPO.aPie;
     const dx = (input.isDown('KeyD') || input.isDown('ArrowRight') ? 1 : 0) - (input.isDown('KeyA') || input.isDown('ArrowLeft') ? 1 : 0);
     const dy = (input.isDown('KeyS') || input.isDown('ArrowDown') ? 1 : 0) - (input.isDown('KeyW') || input.isDown('ArrowUp') ? 1 : 0);
-    yo.agachado = input.isDown('Space');
+    // 🛡️ [SHIFT]: pegarte a lo que tengas al lado, o despegarte (ver `CAMPO.cubrirse`).
+    if (input.wasPressed('ShiftLeft') || input.wasPressed('ShiftRight')) {
+      if (yo.cubierto) yo.cubierto = null;
+      else { yo.cubierto = coberturaAlLado(); if (yo.cubierto) audio.play('cover'); else decir(TC.sinCobertura, 1.4); }
+    }
+    seguirCubierto();
+    // (Pegado, agachado; con clic derecho te asomas: parado, a la vista.)
+    yo.agachado = input.isDown('Space') || (!!yo.cubierto && !input.mouse.right);
     yo.galope = false;
     estado.aguante = Math.min(1, estado.aguante + dt / CAMPO.caballo.recupera);
     if (yo.reventado && estado.aguante > 0.3) yo.reventado = false;
@@ -946,6 +982,60 @@ export function createCampoScene(services) {
     yo.mira = Math.atan2(dy, dx);
     pisar(yo.x + (dx / largo) * yo.vel * dt, yo.y + (dy / largo) * yo.vel * PROF * dt, dt);
     yo.arbusto = arbustoEn(yo.x, yo.y);
+  }
+
+  /**
+   * 🛡️ LO QUE TE PUEDE TAPAR, CERCA DE (x, y) (2026-11-30, cubrirse con [SHIFT]): las piedras, troncos y algarrobos (las
+   * coberturas del campo) y lo de los campamentos (carpas, cajones, barriles, carretas). [{ x, y, r }]: el medio de lo
+   * que choca y su medio ancho.
+   */
+  function coberturasCerca(x, y, lejos) {
+    const out = [];
+    for (const ob of obstaculosCerca(x - lejos - 80, y - lejos - 80, x + lejos + 80, y + lejos + 80)) {
+      if (!COBERTURA[ob.tipo] || ob.golpeado) continue;
+      const hu = huellaDe(ob);
+      out.push({ x: hu ? hu.cx : ob.x, y: ob.y, r: hu ? hu.rx : (A.obstaculoRadios[ob.tipo] ?? A.obstaculoRadio) });
+    }
+    if (CAMPO.acampados.activa) {
+      for (const t of acampados.carpasCerca(x - lejos - 40, y - lejos - 40, x + lejos + 40, y + lejos + 40) || []) {
+        out.push(t.forma === 'carreta' ? { x: t.x + 2, y: t.y, r: 28 } : t.forma === 'baja' ? { x: t.x, y: t.y, r: t.r } : { x: t.x, y: t.y, r: 30 });
+      }
+    }
+    return out;
+  }
+  /** La cobertura más cerca de tus pies, si está a menos de `alcance` metros de su borde: { x, y, r, nx, ny }, o null. */
+  function coberturaAlLado() {
+    const K = CAMPO.cubrirse, M = carretas.POR_METRO, px = yo.x, py = yo.y + 7;
+    let mejor = null, dm = Infinity;
+    for (const c of coberturasCerca(px, py, K.alcance * M)) {
+      const d = Math.hypot(px - c.x, (py - c.y) / PROF) - c.r;
+      if (d < K.alcance * M && d < dm) { dm = d; mejor = c; }
+    }
+    if (!mejor) return null;
+    const c = { ...mejor };
+    ponerLado(c);
+    return c;
+  }
+  /** Para qué lado de la cobertura estás (`nx`, `ny`: de ella hacia ti, en el suelo). */
+  function ponerLado(c) {
+    const vx = yo.x - c.x, vy = (yo.y + 7 - c.y) / PROF, d = Math.hypot(vx, vy) || 1;
+    c.nx = vx / d; c.ny = vy / d;
+    return d - c.r;
+  }
+  /** Pegado: te seguís moviendo alrededor de ella (agachado). Si te alejás de más, te despegás. */
+  function seguirCubierto() {
+    if (!yo.cubierto) return;
+    if (!yo.aPie || ponerLado(yo.cubierto) > CAMPO.cubrirse.alcance * carretas.POR_METRO) yo.cubierto = null;
+  }
+  /**
+   * 🛡️ Si estás pegado a algo que te tapa de alguien parado en (x, y): del otro lado de la cobertura, dentro de `cubre`
+   * radianes de la línea que va de ti a ella. Asomado (clic derecho), no te tapa.
+   */
+  function cubiertoDe(x, y) {
+    const c = yo.cubierto;
+    if (!c || !yo.aPie || input.mouse.right) return false;
+    const vx = x - yo.x, vy = (y - (yo.y + 7)) / PROF, d = Math.hypot(vx, vy) || 1;
+    return (vx / d) * -c.nx + (vy / d) * -c.ny > Math.cos(CAMPO.cubrirse.cubre);
   }
 
   /** Pisar un lugar nuevo (montado o a pie): lo alto, el agua, las cosas con que se choca y el borde de la región. */
@@ -991,6 +1081,7 @@ export function createCampoScene(services) {
     if (!yo.aPie) {
       if (yo.vel > P.bajarHasta) { decir(TC.frenaParaBajar, 1.6); return; }
       caballo = { x: yo.x, y: yo.y, rumbo: yo.rumbo, pose: yo.pose, sobre: yo.sobre, alto: yo.alto };
+      yo.cubierto = null;
       // (Te bajás adelante del caballo, un poco más cerca de la cámara: así no te tapa.)
       yo.aPie = true; yo.vel = 0; yo.y += P.bajaAdelante; yo.mira = Math.PI / 2;
       audio.play('cover');
@@ -998,7 +1089,7 @@ export function createCampoScene(services) {
     }
     if (Math.hypot(caballo.x - yo.x, (caballo.y - yo.y) / PROF) > P.subir) { decir(TC.caballoLejos, 1.6); return; }
     Object.assign(yo, { x: caballo.x, y: caballo.y, rumbo: caballo.rumbo, pose: caballo.pose, sobre: caballo.sobre, alto: caballo.alto });
-    yo.aPie = false; yo.agachado = false; yo.arbusto = null; yo.vel = 0; caballo = null;
+    yo.aPie = false; yo.agachado = false; yo.arbusto = null; yo.vel = 0; caballo = null; yo.cubierto = null;
     audio.play('cover');
   }
 
@@ -1082,6 +1173,8 @@ export function createCampoScene(services) {
     // (Disparar corta la fila de la recarga: la bala que está entrando termina, las demás no.)
     if (input.mouse.pressed && yo.fila > 0) yo.fila = 0;
     if (!input.mouse.down || yo.fuego > 0 || carneo || yo.recargando > 0) return;
+    // 🛡️ (Pegado a una cobertura, primero te asomas —clic derecho—, como en el tren.)
+    if (yo.cubierto && yo.aPie && !input.mouse.right) { if (input.mouse.pressed) audio.play('cock'); return; }
     // 🧨 (Con la dinamita encendida en una mano, sólo un arma corta: el revólver. Santi: "si tenés revólver o arma corta
     // con click izquierdo podés seguir disparando".)
     if (dinamita.encendida && (arma.perdigones || arma.id === 'winchester')) return;
@@ -1272,7 +1365,7 @@ export function createCampoScene(services) {
     // 🔁 (Ya no hay sombra negra afuera de la región: el terreno de los bordes sigue del otro lado —ver data/plano.js—
     // y donde se llega al borde lo marcan los mojones.)
 
-    pintarFijo(r.ctx, cam, vista.w, vista.h);
+    pintarFijo(r.ctx, cam, vista.w, vista.h, noche);
     dibujarHuellas(r, noche);
     if (conSenales) senales.dibujarSuelo(r.ctx, cam, vista, dia, celdaAire / 2);
     polvo.dibujar(r, 0, noche);
@@ -1355,7 +1448,7 @@ export function createCampoScene(services) {
       // 🧨 (El arco de la dinamita encendida, encima del velo de la noche, como la mira.)
       if (dinamita.encendida) dinamita.dibujarArco(r.ctx, { x: yo.x, y: yo.y + 7 }, miraEn.m, !!yo.aPie, fauna.reloj);
       // (`abre`: lo que falta para el próximo tiro —la cadencia del arma—.)
-      dibujarMiraNueva(r, miraEn.m.x, miraEn.m.y, { apuntado: yo.apuntado, escopeta: !!arma.perdigones, bloqueada: yo.recargando > 0, abre: Math.max(0, Math.min(1, yo.fuego / (arma.fireRate || 0.4))) });
+      dibujarMiraNueva(r, miraEn.m.x, miraEn.m.y, { apuntado: yo.apuntado, escopeta: !!arma.perdigones, bloqueada: yo.recargando > 0 || (!!yo.cubierto && yo.aPie && !input.mouse.right), abre: Math.max(0, Math.min(1, yo.fuego / (arma.fireRate || 0.4))) });
       r.ctx.restore();
     }
 
@@ -1490,7 +1583,7 @@ export function createCampoScene(services) {
         const en = [p.x, p.y];
         if (p.tipo === 'carpa') return carpa(en, p.color);
         if (p.tipo === 'fuego') return fuego(en);
-        if (p.tipo === 'mula') return caballoQuieto(en, '#7a6a5a');
+        if (p.tipo === 'mula') return caballoQuieto(en, p.color || '#7a6a5a');
         // 🛡️ (Los barriles y las cajas: los dibujos del tren. El barril, 16 × 17 puntos; la caja, el cajón chico de la torre.)
         if (p.tipo === 'barril' || p.tipo === 'caja') return { y: p.y, draw: (r) => {
           const PT = CONFIG.estilo.punto / 4, luz = noche ? CONFIG.tresCuartos.sueloNoche : 0;
@@ -1575,9 +1668,159 @@ export function createCampoScene(services) {
     if (!camDibujo) return { x: yo.x, y: yo.y };
     return { x: camDibujo.x + vista.w / 2, y: camDibujo.y + vista.h / 2 + yo.alto };
   }
-  /** 🐎 El caballo que dejaste, quieto y ensillado, donde lo dejaste. */
+  /**
+   * 🐎 [H]: le silbas al caballo (CAMPO.silbido). Si te oye, elige un lugar libre al azar cerca de donde silbaste y va
+   * ahí al trote; si después te movés, no te sigue. Los bandidos cerca también lo oyen.
+   */
+  function silbar() {
+    const K = CAMPO.silbido, M = carretas.POR_METRO, px = yo.x, py = yo.y;
+    audio.play('silbido');
+    if (CAMPO.acampados.activa) acampados.oirSilbido(px, py + 7, K.bandidos, K.sospecha);
+    if (!caballo) return;
+    if (Math.hypot(caballo.x - px, (caballo.y - py) / PROF) > K.oye * M) { decir(TC.caballoNoOye, 2); return; }
+    let meta = null;
+    for (let i = 0; i < 16 && !meta; i++) {
+      const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * K.zona * M;
+      const x = px + Math.cos(a) * d, y = py + Math.sin(a) * d * PROF;
+      if (libreParaLlegar(x, y)) meta = { x, y };
+    }
+    if (!meta) meta = { x: px, y: py };
+    setTimeout(() => audio.play('relincho'), 350);
+    caballo.va = null; caballo.camino = null; caballo.vel = 0;
+    caballo.busca = caminoDelCaballo(caballo, meta);
+  }
+  /** 🐎 Sigue buscando el camino (`porCuadro` milisegundos en cada cuadro); cuando lo tiene, sale. */
+  function buscarCamino() {
+    const c = caballo, r = c.busca.paso(CAMPO.silbido.porCuadro);
+    if (r === undefined) return;
+    c.busca = null;
+    if (!r) { decir(TC.caballoTrabado, 2); return; }
+    c.va = r[r.length - 1]; c.camino = r; c.trabado = 0; c.mejor = Infinity;
+    c.casco = c.casco || 0; c.vel = c.vel || 0;
+  }
+  /**
+   * 🐎 Por dónde ir de donde está el caballo a `meta`, rodeando cerros, la sierra, el agua sin vado, las mesetas (sube y
+   * baja por sus subidas) y lo que choca: A* en una grilla de `CAMPO.silbido.casilla` metros. Devuelve los puntos
+   * [{ x, y }] (sin el primero; el último es `meta`), o null si no hay camino. Busca de a poco: devuelve { paso(ms) },
+   * que busca `ms` milisegundos más y da undefined si todavía no terminó.
+   */
+  function caminoDelCaballo(c, meta) {
+    const K = CAMPO.silbido, L = K.casilla * carretas.POR_METRO, LY = L * PROF;
+    const celda = (x, y) => [Math.round(x / L), Math.round(y / LY)];
+    const [ix0, iy0] = celda(c.x, c.y), [ix1, iy1] = celda(meta.x, meta.y);
+    const cerca = (a, b) => red.cerca(a, b, 70);
+    const nombre = (s) => (s ? s.nombre || 'alto' : '');
+    const llave = (ix, iy, s) => ix + ',' + iy + ',' + nombre(s);
+    const h = (ix, iy) => Math.hypot(ix - ix1, iy - iy1);
+    // (Montón binario chico: lo que falta menos, primero.)
+    const monton = [], meter = (n) => { monton.push(n); let i = monton.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (monton[p].f <= n.f) break; monton[i] = monton[p]; i = p; } monton[i] = n; };
+    const sacar = () => { const top = monton[0], ult = monton.pop(); if (monton.length) { let i = 0; for (;;) { const a = 2 * i + 1, b = a + 1; let m = i; const v = (k) => (k === i ? ult.f : monton[k].f); if (a < monton.length && monton[a].f < v(m)) m = a; if (b < monton.length && monton[b].f < v(m)) m = b; if (m === i) break; monton[i] = monton[m]; i = m; } monton[i] = ult; } return top; };
+    const vistos = new Map();
+    const ini = { ix: ix0, iy: iy0, s: c.sobre || null, g: 0, f: h(ix0, iy0), de: null };
+    meter(ini); vistos.set(llave(ix0, iy0, ini.s), 0);
+    const VEC = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+    // (Lo que choca en cada casilla se mira una sola vez: a cada una se llega desde ocho vecinas.)
+    const chocan = new Map(), choca = (ix, iy, x, y) => { const k = ix * 100003 + iy; let v = chocan.get(k); if (v === undefined) { v = !!chocaCon(x, y); chocan.set(k, v); } return v; };
+    let n = 0, fin = null;
+    const paso = (ms) => {
+      const hasta = performance.now() + ms;
+      for (let k = 0; ; k++) {
+        if ((k & 31) === 31 && performance.now() > hasta) return undefined;
+        if (!monton.length || n++ >= K.busca) return armar(null);
+        const a = sacar();
+        if (vistos.get(llave(a.ix, a.iy, a.s)) < a.g) continue;
+        if (a.ix === ix1 && a.iy === iy1) return armar(a);
+        abrir(a);
+      }
+      return undefined;
+    };
+    const abrir = (a) => {
+      for (const [dx, dy] of VEC) {
+        const ix = a.ix + dx, iy = a.iy + dy, x = ix * L, y = iy * LY;
+        if (x < 0 || y < 0 || x > ANCHO || y > ALTO) continue;
+        // (El de la meta: aunque esté pegado a algo, ahí te paraste tú.)
+        const esMeta = ix === ix1 && iy === iy1;
+        if (!esMeta && choca(ix, iy, x, y)) continue;
+        // (Del medio del paso también: así no cruza una punta de cerro en diagonal.)
+        const p0 = relieve.moverse(a.s, (a.ix * L + x) / 2, (a.iy * LY + y) / 2, cerca);
+        if (!p0.ok) continue;
+        const p = relieve.moverse(p0.sobre, x, y, cerca);
+        if (!p.ok) continue;
+        const g = a.g + (dx && dy ? 1.414 : 1), k = llave(ix, iy, p.sobre || null);
+        if (vistos.has(k) && vistos.get(k) <= g) continue;
+        vistos.set(k, g);
+        meter({ ix, iy, s: p.sobre || null, g, f: g + h(ix, iy), de: a });
+      }
+    };
+    const armar = (fin) => {
+    if (!fin) return null;
+    const pts = [];
+    for (let q = fin.de; q && q.de; q = q.de) pts.unshift({ x: q.ix * L, y: q.iy * LY });
+    // (Saltea los puntos de una recta: con menos puntos no zigzaguea en la grilla.)
+    const lisos = [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = lisos.length ? lisos[lisos.length - 1] : { x: c.x, y: c.y }, b = pts[i + 1];
+      if (b && Math.abs((pts[i].x - a.x) * (b.y - a.y) - (pts[i].y - a.y) * (b.x - a.x)) < 1) continue;
+      lisos.push(pts[i]);
+    }
+    lisos.push({ x: meta.x, y: meta.y });
+    return lisos;
+    };
+    return { paso };
+  }
+  /**
+   * 🐎 El caballo va solo a donde silbaste, al trote, girando de a poco. Choca con lo mismo que montado; si algo le
+   * corta el paso lo bordea como tú (girando de a poco para un lado y otro); si no encuentra por dónde, se para.
+   */
+  function andarCaballo(dt) {
+    const c = caballo, K = CAMPO.caballo, cab = caballoBase(), S = CAMPO.silbido;
+    // (Va de punto en punto del camino; el último es donde silbaste.)
+    let sig = c.camino[0];
+    const ultimo = c.camino.length === 1;
+    if (!ultimo && Math.hypot(sig.x - c.x, (sig.y - c.y) / PROF) < S.casilla * carretas.POR_METRO * 0.8) { c.camino.shift(); c.mejor = Infinity; sig = c.camino[0]; }
+    const vx = sig.x - c.x, vy = (sig.y - c.y) / PROF, falta = Math.hypot(vx, vy);
+    const alFinal = Math.hypot(c.va.x - c.x, (c.va.y - c.y) / PROF);
+    if (alFinal < 4) { c.va = null; c.camino = null; c.vel = 0; return; }
+    // (Si no se acerca al próximo punto en `trabado` segundos, se para donde está.)
+    if (falta < c.mejor - 1) { c.mejor = falta; c.trabado = 0; } else c.trabado += dt;
+    const objetivo = Math.atan2(vy, vx);
+    const dif = Math.atan2(Math.sin(objetivo - c.rumbo), Math.cos(objetivo - c.rumbo)), giro = K.giro * dt;
+    c.rumbo += Math.abs(dif) < giro ? dif : Math.sign(dif) * giro;
+    // (Frena al llegar, y si tiene que girar mucho, gira casi en el lugar.)
+    const fondo = cab.sprintSpeed * K.trote * Math.min(1, alFinal / 30) * (Math.abs(dif) > 1.2 ? 0.3 : 1);
+    c.vel += (fondo - c.vel) * Math.min(1, dt * 4);
+    const paso = c.vel * dt, mx = Math.cos(c.rumbo) * paso, my = Math.sin(c.rumbo) * paso;
+    const puede = (x, y) => { if (chocaCon(x, y)) return null; const p = relieve.moverse(c.sobre, x, y, (a, b) => red.cerca(a, b, 70)); return p.ok ? p : null; };
+    let fue = false;
+    for (const g of [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2, 1.5, -1.5]) {
+      const co = Math.cos(g), si = Math.sin(g), gx = (mx * co - my * si) * co, gy = (mx * si + my * co) * co;
+      const p = puede(c.x + gx, c.y + gy * PROF);
+      if (!p) continue;
+      c.x += gx; c.y += gy * PROF; c.sobre = p.sobre; fue = true;
+      if (g !== 0) c.rumbo += g * 0.15;   // (bordeando, va tomando el rumbo que lo saca)
+      break;
+    }
+    if (!fue) c.vel *= 0.5;
+    if (c.trabado > S.trabado) { c.va = null; c.camino = null; c.vel = 0; decir(TC.caballoTrabado, 2); return; }
+    const meta = c.sobre ? c.sobre.alto : 0, sube = (Math.max(meta, c.alto) / CAMPO.relieve.subidaTarda) * dt;
+    c.alto = Math.abs(meta - c.alto) <= sube ? meta : c.alto + Math.sign(meta - c.alto) * sube;
+    const crudo = Math.sin(c.rumbo) * 4;
+    if (Math.abs(crudo - c.pose) > 0.8) c.pose = Math.max(-4, Math.min(4, Math.round(crudo)));
+    // (Cada zancada suena y levanta polvo, como montado.)
+    const antes = Math.floor(c.casco / CONFIG.ambiente.zancadaCada);
+    c.casco += dt * (c.vel / cab.sprintSpeed);
+    if (c.vel > 30 && Math.floor(c.casco / CONFIG.ambiente.zancadaCada) !== antes) {
+      audio.play('zancada');
+      polvo.sembrar({ x: c.x, y: c.y - c.alto, suelo: 0, rumbo: c.rumbo, fuerza: 0.5, cuantas: 3, pisadas: PISADAS });
+    }
+  }
+
+  /** 🐎 El caballo que dejaste, ensillado: quieto donde lo dejaste, o trotando a donde le silbaste. */
   function dibujarCaballoSolo(r, noche) {
     const c = caballo, cab = caballoBase();
+    const T0 = CONFIG.ambiente.zancadaCada, anda = c.va && c.vel > 3;
+    const zancada = anda ? { t: ((c.casco % T0) + T0) % T0, T: T0 } : null;
+    const trote = zancada ? Math.round(Math.cos((zancada.t / T0 - 0.15) * Math.PI * 2) * 1.2) : 0;
     r.ctx.save();
     r.ctx.translate(0, -c.alto);
     r.ctx.save();
@@ -1585,7 +1828,7 @@ export function createCampoScene(services) {
     r.ctx.beginPath(); r.ctx.ellipse(c.x, c.y + 7, 12, 2.5, 0, 0, Math.PI * 2); r.ctx.fill();
     r.ctx.restore();
     if (Math.cos(c.rumbo) < 0) { r.ctx.translate(c.x * 2, 0); r.ctx.scale(-1, 1); }
-    const montura = dibujarAnimal(r, c.x, c.y, null, 0, 1, c.pose, cab.id, noche);
+    const montura = dibujarAnimal(r, c.x, c.y, zancada, trote, 1, c.pose, cab.id, noche);
     dibujarSilla(r, montura);
     r.ctx.restore();
   }
@@ -1672,6 +1915,26 @@ export function createCampoScene(services) {
     r.ctx.restore();
   }
 
+  /**
+   * 🔴 DE DÓNDE TE TIRARON (2026-11-30, Santi: "me bajan vida estando detrás de algo que me cubre y no entiendo de dónde").
+   * Si el que te pegó no se ve en la pantalla, una marca roja en el borde, de su lado, por `CAMPO.cubrirse.marca` segundos.
+   */
+  function dibujarDeDonde(r, w, h, cam) {
+    const t = yo.tiroDe;
+    if (!t || t.t <= 0) return;
+    const z = lupa() / DENSIDAD, sx = (t.x - cam.x) * z, sy = (t.y - 12 - cam.y) * z;
+    if (sx >= 0 && sx <= w && sy >= 0 && sy <= h) return;
+    const jx = (yo.x - cam.x) * z, jy = (yo.y - 12 - cam.y) * z, ang = Math.atan2(sy - jy, sx - jx);
+    // (Hasta el borde, por la línea que va de ti a él, dejando un margen.)
+    const m = 10, k = Math.min(Math.abs(((ang > -Math.PI / 2 && ang < Math.PI / 2 ? w - m : m) - jx) / (Math.cos(ang) || 1e-6)),
+      Math.abs(((ang > 0 ? h - m : m) - jy) / (Math.sin(ang) || 1e-6)));
+    const x = jx + Math.cos(ang) * k, y = jy + Math.sin(ang) * k, c = r.ctx;
+    c.save(); c.globalAlpha = Math.min(1, t.t / 0.3); c.fillStyle = '#d0402c';
+    c.translate(x, y); c.rotate(ang);
+    c.beginPath(); c.moveTo(7, 0); c.lineTo(-3, -6); c.lineTo(-1, 0); c.lineTo(-3, 6); c.closePath(); c.fill();
+    c.restore();
+  }
+
   function dibujarPanel(r, w, h, cam) {
     const { TINTA } = TINTAS;
     // La fecha y la parte del día, arriba.
@@ -1690,7 +1953,8 @@ export function createCampoScene(services) {
     }
     r.rect(8, h - 18, 60, 5, 'rgba(20,14,10,0.7)');
     r.rect(9, h - 17, Math.round(58 * estado.aguante), 3, yo.reventado ? '#b04030' : '#d8b060');
-    r.text(yo.aPie ? TC.ayudaAPie : TC.ayuda, w - 6, h - 6, '#e8d8b0', 'right', { tam: 6 });
+    r.text(yo.aPie ? (yo.cubierto ? TC.ayudaCubierto : TC.ayudaAPie) : TC.ayuda, w - 6, h - 6, '#e8d8b0', 'right', { tam: 6 });
+    dibujarDeDonde(r, w, h, cam);
     if (yo.escondido) r.text(TC.escondido, 8, h - 30, '#c8d8a8', 'left', { tam: 7 });
     // 🩸 La vida, cuando no está entera.
     if (yo.vida < CAMPO.carretas.guardias.james.vida) r.text(TC.vida(yo.vida), 8, h - 50, yo.vida <= 25 ? '#e06040' : '#e8d8b0', 'left', { tam: 7 });
@@ -1725,7 +1989,7 @@ export function createCampoScene(services) {
       const U = TC.usar;
       const txt = cerca.tipo === 'pueblo' ? (cerca.lugar.puebloId === PUEBLO_DE_VERDAD ? U.pueblo(cerca.lugar.nombre) : U.puebloLejos(cerca.lugar.nombre))
         : cerca.tipo === 'presa' ? (cerca.montado ? U.presaMontado(TC.animal[cerca.presa.tipo]) : U.presa(TC.animal[cerca.presa.tipo]))
-        : cerca.tipo === 'acampado' ? U.acampado(TC.acampados[cerca.acamp.gr.tipo].titulo) : U[cerca.tipo];
+        : cerca.tipo === 'acampado' ? (cerca.acamp.cuerpoAqui ? TC.acampados[cerca.acamp.gr.tipo].registrar : U.acampado(TC.acampados[cerca.acamp.gr.tipo].titulo)) : U[cerca.tipo];
       const sx = ((yo.x - cam.x) * lupa()) / DENSIDAD, sy = ((yo.y - yo.alto - cam.y) * lupa()) / DENSIDAD - 22;
       r.text(txt, Math.round(sx), Math.round(sy), '#f3e2a0', 'center', { tam: 7 });
     }
@@ -1891,6 +2155,28 @@ export function createCampoScene(services) {
       r.text(TC.mapa.pista, Math.round(cx), Math.round(cy), SELLO, 'center', { tam: 6, halo: false });
     }
     if (estado.vistos.includes('rennick')) marca(enPlano('rennick').x, enPlano('rennick').y, TC.mapa.rennick, SELLO);
+    // 🧪 (Para probar: los campamentos de paso, cada grupo con su color —CAMPO.depurar—. Lleno, donde está hoy; hueco,
+    // las otras paradas de su agenda. Abajo a la izquierda, qué es cada color.)
+    const DP = CAMPO.depurar;
+    if (DP && DP.campamentosEnMapa && CAMPO.acampados.activa) {
+      const hoyEn = new Map(acampados.activos().map((a) => [a.id, [a.x / ESCALA + M.x, a.y / (ESCALA * PROF) + M.y]]));
+      let fila = 0;
+      for (const gr of CAMPO.acampados.grupos) {
+        const color = (DP.colores && DP.colores[gr.id]) || '#444';
+        for (const p of gr.agenda) for (const e of [p.en, p.otra]) {
+          if (!e) continue;
+          const [x, y] = P(e[0], e[1]), cx = Math.round(x), cy = Math.round(y);
+          r.rect(cx - 3, cy - 3, 7, 1, color); r.rect(cx - 3, cy + 3, 7, 1, color); r.rect(cx - 3, cy - 3, 1, 7, color); r.rect(cx + 3, cy - 3, 1, 7, color);
+        }
+        const h = hoyEn.get(gr.id);
+        if (h) { const [x, y] = P(h[0], h[1]); r.rect(Math.round(x) - 3, Math.round(y) - 3, 7, 7, color); }
+        const titulo = (TC.acampados[gr.tipo] && TC.acampados[gr.tipo].titulo) || gr.id;
+        const ly = oy + Math.round(M.h * esc) - 4 - (CAMPO.acampados.grupos.length - 1 - fila) * 9;
+        r.rect(ox + 4, ly - 5, 5, 5, color);
+        r.text(titulo + (h ? '' : ' (hoy no están)'), ox + 12, ly, color, 'left', { tam: 6, halo: false });
+        fila++;
+      }
+    }
     // Tú: un punto que titila.
     const tx = yo.x / ESCALA + M.x, ty = yo.y / (ESCALA * PROF) + M.y, [x, y] = P(tx, ty);
     if (Math.floor(performance.now() / 300) % 2) r.rect(Math.round(x) - 2, Math.round(y) - 2, 5, 5, '#b02020');

@@ -83,6 +83,14 @@ export const CAMPO = {
    * ⏭️ Los encuentros del camino van después, en el medio del fundido.
    */
   // (`pueblos`: los que ofrece el poste del campamento, de oeste a este.)
+  /**
+   * 🧪 PARA PROBAR (2026-11-29, Santi: "quiero que al abrir el mapa, momentáneamente (para probar todo más rápido), me
+   * aparezca un puntito con todos los campamentos que vamos creando con diferentes colores"). `campamentosEnMapa`: en
+   * el mapa [M], cada campamento de paso con su color (`colores`, por grupo): lleno donde está hoy, hueco en las otras
+   * paradas de su agenda. Apagarlo (false) cuando ya no haga falta.
+   */
+  depurar: { campamentosEnMapa: true, colores: { buscadores: '#8a3a9a', colonos: '#2f8a3a', contrabandistas: '#c8641e', salteadores: '#2a5ac8' } },
+
   viaje: { activa: true, llega: 0.7, fundido: 0.45, negro: 0.3, pueblos: ['sancristobal', 'piedraroja', 'pasodeloro', 'alamoseco', 'fuertebravo'] },
 
   /**
@@ -123,7 +131,11 @@ export const CAMPO = {
     pelea: { reaccion: 0.7, velocidad: 3.4, roca: { a: 25, lejos: 1.5 }, carpa: 1.1, cerca: 5, escondido: [1.0, 2.4], herido: 1.0,
       asoma: 1.3, rafaga: 2, primerTiro: 0.4, asomadoMax: 2.0, apuntar: 1, punteria: { revolver: 0.07, escopeta: 0.06, winchester: 0.05 },
       buscaReparo: 3, sinTiro: 6, suelta: 45,
-      avanza: { armas: ['escopeta'], salto: 3, carga: 20, rapido: 1.25, max: 4, llega: 0.75 }, pecho: 1.25, pechoMontado: 2.0, agachado: 0.8, carpaDibujo: [26, 31] },
+      avanza: { armas: ['escopeta'], salto: 3, carga: 20, rapido: 1.25, max: 4, llega: 0.75 }, pecho: 1.25, pechoMontado: 2.0, agachado: 0.8, carpaDibujo: [26, 31],
+      // (🔁 2026-11-30, Santi: "creo mis balas no le hicieron daño a los contrabandistas". Le hacían, pero dos se
+      // escondían en el mismo reparo, uno encima del otro: le tirabas al de adelante y la bala se la llevaba el otro.
+      // Ahora un reparo a menos de `separa` metros del de otro de su banda no le sirve.)
+      separa: 1.4 },
     grupos: [
       {
         id: 'buscadores', tipo: 'buscadores', gente: 3, oro: [45, 80], desde: 0,
@@ -142,6 +154,25 @@ export const CAMPO = {
         // (El padre con la escopeta; el hijo grande con un revólver. La madre y los chicos, en la carreta.)
         armas: ['escopeta', 'revolver'],
         agenda: [{ en: [196, 131], dias: 4 }],
+      },
+      {
+        // 🏴 LOS CONTRABANDISTAS (2026-11-29, Santi: "vamos con la A y la B"). Acampan escondidos en el sur de las Lomas
+        // del Bravo, lejos del Camino del Fuerte —por ahí patrulla el ejército—; un día en el vado del este, para cruzar, y
+        // tres del otro lado del río, fuera del mapa. 7 días la vuelta. `otra`: adonde se mudan si alguno se te escapa.
+        id: 'contrabandistas', tipo: 'contrabandistas', bandidos: true, gente: 4, oro: [60, 100], desde: 0,
+        armas: ['winchester', 'escopeta', 'revolver', 'revolver'],
+        // (Te van a buscar: el de la escopeta.)
+        avanza: ['escopeta'],
+        agenda: [{ en: [338, 160], otra: [320, 170], dias: 3 }, { en: [312, 192], dias: 1 }, { en: null, dias: 3 }],
+      },
+      {
+        // 🏴 LOS SALTEADORES DEL MALPAÍS: su guarida, fija, en el borde de las barrancas, entre la trinchera de la troncal y
+        // las Lomas del Oeste. No se mudan: es su casa (`fija`). Los más peligrosos. `oro`: la plata del cofre.
+        id: 'salteadores', tipo: 'salteadores', bandidos: true, fija: true, gente: 5, oro: [150, 250], desde: 0,
+        armas: ['winchester', 'winchester', 'escopeta', 'revolver', 'revolver'],
+        // (Te van a buscar el de la escopeta y los dos de revólver; los de revólver, por los costados: `flanco`.)
+        avanza: ['escopeta', 'revolver'], flanco: ['revolver'],
+        agenda: [{ en: [28, 86], dias: 1 }],
       },
     ],
     buscadores: {
@@ -163,6 +194,83 @@ export const CAMPO = {
       robar: { recompensa: 25, fama: 1, honor: -20, comida: 2 },
       alTirar: 'rendirse', rinde: 30,
     },
+    /**
+     * 🏴 LOS BANDIDOS (2026-11-29, Santi aprobó mis recomendaciones salvo el botín y las cadenas, que cambió él).
+     *  - `aviso` (metros): de día te ven a `vista` metros (por cómo vas, como los animales: agachado, mucho menos; una
+     *    piedra en el medio, nada) o te oyen a `oido`; tardan `nota` segundos en notarte. Ahí te avisan ("¡Date la
+     *    vuelta!") y, si sigues hasta menos de `tiran` metros, pelean. Si te vas a más de `olvida` metros, se calman.
+     *    Si ya pelearon contigo (`enojados`), no avisan: tiran.
+     *  - `guardia`: de noche uno hace guardia caminando alrededor del fuego (a `ronda` metros, a `vel` m/s), con
+     *    `vista` y `oido` (de noche, la vista a la mitad: `caza.sentidos.noche`). Si te nota, despierta a todos y pelean.
+     *  - `huye`: el último que queda en pie, si tiene menos de `ultimo` de vida, escapa; cualquiera con menos de
+     *    `cualquiera`, también.
+     *  - `botin`: lo de cada campamento *(Santi: "En A en vez de rifles ponle el cajón de municiones. En la B pondría la
+     *    misma mercadería que A pero agregaría un barril de polvora")*: `bultos` (a la carga, como lo de las carretas: van
+     *    al perista; frías, nadie las denuncia) con su valor entre los dos números. La plata es `oro` del grupo.
+     *  - `bolsillo`: lo que lleva cada uno *(Santi: "todos los bandidos tienen dinero en su bolsillo (entre 5 a 20
+     *    dolares)")*: se registra el cuerpo con [E].
+     *  - `dinamita` *(Santi: "uno tenga una dinamita, puede ser el de la escopeta o el revólver (es aleatorio pero el
+     *    Winchester nunca)")*: sólo los salteadores (`en`). La tira si estás entre `cerca` y `lejos` metros, después de
+     *    `espera` segundos peleando; la enciende y la tira a los `prende` segundos. Si lo matas antes, la tiene en el
+     *    bolsillo.
+     *  - `cuentas`: matarlos o robarles da fama; no da recompensa (nadie va a la ley) ni baja el honor (son bandidos).
+     *  - `flanco`: los que rodean buscan reparo a `angulo` radianes de costado (cada uno de un lado), y cada radián que
+     *    les falta cuenta como `peso` metros de camino.
+     *  - 🔗 `cadena` *(Santi: "jamás puede quedar el campo sin campamento de bandidos de forma permanente")*: en la
+     *    guarida, si se te escapa uno, a los `vuelven` días está otra vez con `nuevos` más; si no se escapa nadie, a los
+     *    `vacia` días llega otra banda entera. Si les robas y siguen vivos, a los `rehace` días juntaron otro botín. Los
+     *    contrabandistas vuelven cada vuelta de su agenda (si se te escapa uno, al otro lugar; si los matas a todos, la
+     *    ruta la toma otra cuadrilla).
+     */
+    bandidos: {
+      // (🔁 `tiran` era 32: caminando te notaban a ~30 m y avisaban y tiraban a la vez. Con 18 queda el aviso y unos
+      // metros para darte la vuelta.) `olvida`: si después del aviso te vas a más de esto, se olvidan.
+      aviso: { tiran: 18, olvida: 70 },
+      /**
+       * 👁️ CÓMO TE NOTAN, COMO LOS GUARDIAS DEL TREN (2026-11-30, Santi: "no puede ser que estén de espaldas y aún así me
+       * ven a varios metros, esto debería ser como en el tren: que se pueda usar sigilo, el mismo sistema de vista y
+       * oído"). 🔁 Antes miraban desde el fuego para todos lados (55 m) y te oían a 30 m caminando.
+       * Cada uno mira para un lado —sentado, al fuego, moviendo un poco la cabeza (`alrededor`: cuánto y cada cuántos
+       * segundos)—; el de guardia, para donde camina. Te ven dentro de su cono (`cono`: media apertura, la del tren,
+       * CONFIG.enemy.viewAngle) hasta `vista` metros (de noche, la mitad: `caza.sentidos.noche`), si nada los tapa. Lo
+       * que ven llena su sospecha: `cerca` por segundo pegado, `lejos` en el borde (los del tren); por `moviendo` si te
+       * movés, por `agachado` agachado y por `montado` a caballo. Con media sospecha (`mira`) se dan vuelta a mirarte.
+       * Si no te notan, `memoria` segundos después se olvidan de a `olvido` por segundo.
+       * El OÍDO no necesita mirar: tus pisadas se oyen a `pisadas` metros según cómo vas (agachado, nada) y suben la
+       * sospecha `oido` por segundo pegado (la del tren). Se eligió B: 30 m de día y 15 de noche; pisadas 5 / 20 / 40.
+       */
+      // (`sentados`: los que están al fuego miran el fuego y charlan; ven eso de lo que vería uno parado.)
+      sentidos: { cono: 0.95, vista: 30, cerca: 2.2, lejos: 0.45, moviendo: 1.5, agachado: 0.45, montado: 1.5, mira: 0.35, sentados: 0.4,
+        memoria: 4, olvido: 0.15, oido: 0.55, pisadas: { aPie: 5, trote: 20, galope: 40 }, alrededor: { angulo: 0.5, cada: 9 } },
+      guardia: { ronda: 6, vel: 0.8 },
+      huye: { ultimo: 60, cualquiera: 20 },
+      botin: {
+        contrabandistas: { bultos: ['whisky', 'municion'] },
+        salteadores: { bultos: ['whisky', 'municion', 'polvora'] },
+        valor: { whisky: [60, 120], municion: [60, 120], polvora: [50, 90] },
+      },
+      bolsillo: [5, 20],
+      // (`lejos`, menos que el alcance de la dinamita —`dinamita.alcance`, 8,8 m—.)
+      // (🔁 `acerca`: si estás más lejos que `lejos` pero a menos de esto, sale corriendo hasta tenerte a tiro —hasta
+      // `max` segundos—. Desde su reparo casi nunca estaba a tiro.)
+      dinamita: { en: ['salteadores'], armas: ['escopeta', 'revolver'], cerca: 5, lejos: 8.5, acerca: 22, max: 4, espera: 5, prende: 1.0 },
+      cuentas: { matar: { fama: 3 }, robar: { fama: 5 } },
+      // (🔁 2026-11-30, Santi: "los bandidos, con tal de rodearme se van bastante lejos". El que rodea sólo usa reparos a
+      // menos de `radio` metros de su fuego y a menos de `anda` metros de donde está: de reparo en reparo.)
+      flanco: { angulo: 1.0, peso: 12, radio: 15, anda: 10 },
+      /**
+       * 🪨 LAS PIEDRAS DE CADA CAMPAMENTO (2026-11-30, Santi: "no hay muchos lugares para cubrirse en los camps";
+       * "no solo sumés piedras, sino también cosas del campamento"). Desde el fuego, en unidades (la `y` achatada):
+       * [x, y, tipo]. Quedan siempre ahí, estén o no. Las cosas del campamento, en ARMADO (world/acampados.js).
+       */
+      rocas: {
+        contrabandistas: [[-205, 62, 'roca'], [196, 74, 'roca'], [-30, 128, 'roca'], [236, -44, 'roca'], [-246, -58, 'mojon']],
+        salteadores: [[-214, 34, 'roca'], [204, 78, 'roca'], [64, 126, 'roca'], [-112, 112, 'roca'], [-30, -150, 'mojon'], [232, -62, 'roca']],
+      },
+      cadena: { vuelven: 3, nuevos: 2, vacia: 4, rehace: 4 },
+    },
+    contrabandistas: { alTirar: 'pelear' },
+    salteadores: { alTirar: 'pelear' },
   },
 
   /** Desde dónde se puede usar algo con [E] (unidades del mundo): un animal caído, y cada lugar (son grandes). */
@@ -184,6 +292,15 @@ export const CAMPO = {
    * menos de `pegadoEntero`, no le pega ninguna. (En el tren son 16 y 8 unidades de allá: 1,36 m y 0,68 m.)
    */
   coberturaBaja: { pegado: 17, pegadoEntero: 9 },
+  /**
+   * 🛡️ CUBRIRSE CON [SHIFT], COMO EN EL TREN (2026-11-30, Santi: "no existe el shift para las coberturas"). A pie, al
+   * lado de una piedra, un tronco, un cajón, un barril, una carpa o una carreta (a menos de `alcance` metros de su
+   * borde), [SHIFT] te pega agachado detrás. Los que tiran desde detrás de eso —dentro de `cubre` radianes de cada lado
+   * de la línea que va de ti a la cosa— no te ven ni te pegan: la bala queda ahí. Los que te rodean, sí. Clic derecho, te
+   * asomas: ahí te ven y te pegan, pero podés tirar (sin asomarte, no). Alejándote más de `alcance`, o [SHIFT], salís.
+   * `marca`: segundos que dura la marca roja en el borde de la pantalla del lado de donde te tiraron, si no se los ve.
+   */
+  cubrirse: { alcance: 1.2, cubre: 1.2, marca: 1.0 },
 
   /**
    * 🧨 LA DINAMITA EN EL CAMPO (2026-11-28; world/dinamitaCampo.js). Lo del tren (data/explosives.js) pasado a metros:
@@ -332,6 +449,20 @@ export const CAMPO = {
    * `enArbusto`: la velocidad metido en un arbusto *(Santi: "en los arbustos te metes casi adentro")*.
    */
   aPie: { trota: 78, agachado: 40, subir: 30, bajarHasta: 20, bajaAdelante: 6, enArbusto: 0.6 },
+  /**
+   * 🐎 SILBARLE AL CABALLO CON [H] (2026-11-30, Santi: "al tocar alguna tecla puedas silbarle al caballo que venga";
+   * "el caballo te puede escuchar a unas tres pantallas grandes (de poco zoom)"; "que el silbido sea un área pequeña, no
+   * algo exacto. El caballo siempre va a dónde se silbó, si el jugador se mueve el caballo no lo persigue").
+   * A pie: si tu caballo está a menos de `oye` metros (tres pantallas alejadas, de 77 m), viene al trote a un lugar
+   * libre al azar a menos de `zona` metros de donde silbaste, y ahí se queda. Si no encuentra por dónde pasar durante
+   * `trabado` segundos, se para donde está. Los bandidos a menos de `bandidos` metros lo oyen (como un galope): les sube
+   * la sospecha `sospecha` de golpe y se dan vuelta a mirar.
+   */
+  // (🔁 Iba derecho y, con un cerro en el medio, daba vueltas contra él: ahora busca el camino antes de salir, en una
+  // grilla de `casilla` metros, mirando hasta `busca` casillas; si no hay, no sale. `trabado`: segundos sin acercarse
+  // al próximo punto del camino y se para. `porCuadro`: milisegundos que busca en cada cuadro —buscar todo de una trababa
+  // el juego hasta casi un segundo—.)
+  silbido: { oye: 230, zona: 4, trabado: 3, bandidos: 40, sospecha: 0.5, casilla: 2.5, busca: 40000, porCuadro: 6 },
   /** 🆕 Apuntar (clic derecho): cuánto tarda en sacar el arma y en guardarla, y cuánto queda arriba después de un tiro (s). */
   apuntar: { saca: 0.25, guarda: 0.4, queda: 1.5 },
   /**

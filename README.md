@@ -3106,6 +3106,13 @@ la mira se agranda con cada tiro y vuelve a su tamaño cuando el arma está list
 y te deslizas por el borde de las piedras en vez de quedarte clavado. La
 dinamita ([Q], clic derecho) rompe carpas, barriles, cajas y carretas.
 
+**Hay bandidos en el campo**: los contrabandistas de las Lomas y los salteadores
+del Malpaís. Se les puede llegar con sigilo, como a los guardias del tren
+(agachado no te oyen; de espaldas no te ven), y a pie **[SHIFT]** te pega a una
+piedra, caja, barril, carpa o carreta: clic derecho para asomarte y tirar. Si te
+pega alguien que no se ve, una flecha roja en el borde dice de dónde. A pie,
+**[H]** le silba al caballo: si está a menos de 230 m, viene solo.
+
 Lo que sigue: que el caballo comprado perdone también el salto al techo (hoy
 `saltoPreciso` lo lee el galope pero la barra del techo usa una constante
 aparte).

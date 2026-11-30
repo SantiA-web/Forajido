@@ -331,8 +331,36 @@ export function crearFauna({ relieve, deX, deY, PROF, C, galope, ANCHO, ALTO, pa
   /** Lo muerto sin carnear a menos de `al` de (x, y). */
   const presaCerca = (x, y, al) => activos.find((a) => !a.vivo && !a.carneado && !a.comido && Math.hypot(a.x - x, (a.y - y) / PROF) < al);
 
+  /**
+   * 🦌 LO QUE SABEN LOS CAZADORES (2026-11-30): la caza buena de hoy (venado, berrendo, guanaco) a menos de `radio` de
+   * (x, y), los `cuantos` grupos que más valen. Es lo mismo que vas a encontrar (la suerte de cada celda es fija por día);
+   * si ya los cazaste hoy, no cuentan. [{ tipo, n, x, y }] (x, y: el medio del grupo).
+   */
+  function cazaCerca(x, y, radio, dia, cuantos) {
+    const buenos = ['venado', 'berrendo', 'guanaco'], out = [];
+    const vivosDe = (lista) => lista.filter((a) => a.vivo && buenos.includes(a.tipo));
+    const anotar = (l) => {
+      if (!l.length) return;
+      const cx = l.reduce((s, a) => s + a.x, 0) / l.length, cy = l.reduce((s, a) => s + a.y, 0) / l.length;
+      if (Math.hypot(cx - x, (cy - y) / PROF) > radio) return;
+      out.push({ tipo: l[0].tipo, n: l.length, x: cx, y: cy });
+    };
+    for (let cj = Math.floor((y - radio * PROF) / C.celda); cj <= Math.floor((y + radio * PROF) / C.celda); cj++) {
+      for (let ci = Math.floor((x - radio) / C.celda); ci <= Math.floor((x + radio) / C.celda); ci++) {
+        const clave = ci + ',' + cj, ya = diaPoblado === dia && celdas.get(clave);
+        anotar(vivosDe(ya || poblarCelda(ci, cj, dia)));
+      }
+    }
+    if (Math.hypot(guanacoX - x, (guanacoY - y) / PROF) < radio + G.radio) {
+      const ya = diaPoblado === dia && celdas.get('guanacos');
+      anotar(vivosDe(ya || poblarGuanacos(dia)));
+    }
+    const vale = (q) => q.n * C.animales[q.tipo].cuero;
+    return out.sort((a, b) => vale(b) - vale(a)).slice(0, cuantos);
+  }
+
   return {
-    actualizar, espantar, impacto, herir, dibujarSangre, presaCerca,
+    actualizar, espantar, impacto, herir, dibujarSangre, presaCerca, cazaCerca,
     get activos() { return activos; },
     /** Para las señales (los buitres): lo que hay, menos lo que ya se comió el coyote. */
     paraBuitres: () => activos.filter((a) => !a.comido),

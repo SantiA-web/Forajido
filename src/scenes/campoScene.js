@@ -323,6 +323,14 @@ export function createCampoScene(services) {
     puedePasarParte: () => !espera && !carneo && !dinamita.encendida && !dinamita.vuelan.length && !dinamita.enElSuelo.length && !(CAMPO.carretas.activa && (asalto.ahora || Object.keys(asalto.defensas).length))
       && !(acampados && acampados.peleando()),
     tapa: (J, x, y) => !!piedraEnElTiro(J.x, J.pecho, x, y, { alto: !J.aPie, sx: J.x, sy: J.pecho, largo: Math.hypot(x - J.x, y - J.pecho) }),
+    // (🦌 Los cazadores: lo que vale cada cuero, y la caza de hoy cerca de ellos, que queda marcada en el mapa hasta mañana.)
+    caza: CAMPO.caza,
+    datoCaza: (x, y) => {
+      const K = CAMPO.acampados.cazadores.dato, dia = gameState.tiempo ? gameState.tiempo.dia : 0;
+      const lista = fauna.cazaCerca(x, y, K.radio * carretas.POR_METRO, dia, K.cuantos);
+      estado.datoCaza = { dia, marcas: lista.map((q) => ({ tipo: q.tipo, x: q.x, y: q.y })) };
+      return lista;
+    },
     // (🏴 Los bandidos te notan como los animales: por cómo vas, y metido en una mata no te ven.)
     // (👁️ 2026-11-30: y para los sentidos de los bandidos, como en el tren —BA.sentidos—: cómo vas, si te movés, si vas
     // agachado o montado, y `cubre(x, y)`: si estás pegado a algo que te tapa de alguien parado ahí.)
@@ -1593,7 +1601,7 @@ export function createCampoScene(services) {
         // 🛞 (La carreta de los colonos: el dibujo de las del camino, de costado.)
         if (p.tipo === 'carreta') return { y: p.y, draw: (r) => {
           // (🛞 `rota`: sin la rueda de atrás, el eje sobre un cajón.)
-          const D = dibujoCarreta({ tipo: 'colono', tam: 'grande', vista: 'este', pose: p.rota ? 'rota' : 'rueda' }, noche), PT = CONFIG.estilo.punto / 4;
+          const D = dibujoCarreta({ tipo: p.modelo || 'colono', tam: 'grande', vista: 'este', pose: p.rota ? 'rota' : 'rueda' }, noche), PT = CONFIG.estilo.punto / 4;
           const x0 = p.x - D.x * PT, y0 = p.y - D.y * PT, w = D.lienzo.width * PT, h = D.lienzo.height * PT;
           const prev = r.ctx.imageSmoothingEnabled; r.ctx.imageSmoothingEnabled = false;
           r.ctx.drawImage(D.lienzo, x0, y0, w, h);
@@ -1614,6 +1622,30 @@ export function createCampoScene(services) {
           r.rect(9, -3, 3, 1, aro); r.rect(11, -4, 1, 1, aro);
         });
         if (p.tipo === 'brasas') return pieza(en, E.fuego, (r) => { r.rect(-4, -1, 8, 2, os('#3a2e24')); r.rect(-1, -2, 2, 1, os('#5a4434')); });
+        // 🦌 (El cuero estaqueado: dos palos y un travesaño, y el cuero estirado con sus tientos —figuras básicas—.)
+        if (p.tipo === 'estaca') return pieza(en, E.fuego, (r) => {
+          const palo = os('#5e4634'), cuero = os('#b08a5a'), borde = os('#7a5a38'), tiento = os('#3a2a1e');
+          // (El cuero con la forma del animal abierto: el cuerpo, las cuatro patas estiradas hasta las esquinas, el lomo
+          // más oscuro por el medio; las patas atadas al marco con tientos.)
+          r.rect(-7, -14, 1, 14, palo); r.rect(6, -14, 1, 14, palo); r.rect(-7, -14, 14, 1, palo); r.rect(-7, -3, 14, 1, palo);
+          r.rect(-3, -11, 6, 6, cuero); r.rect(-4, -10, 8, 4, cuero); r.rect(-2, -12, 4, 1, cuero); r.rect(-2, -5, 4, 1, cuero);
+          r.rect(-5, -12, 2, 1, cuero); r.rect(3, -12, 2, 1, cuero); r.rect(-5, -5, 2, 1, cuero); r.rect(3, -5, 2, 1, cuero);
+          r.rect(-4, -11, 1, 1, cuero); r.rect(3, -11, 1, 1, cuero); r.rect(-4, -6, 1, 1, cuero); r.rect(3, -6, 1, 1, cuero);
+          r.rect(0, -12, 1, 8, borde); r.rect(-4, -10, 1, 4, borde);
+          r.rect(-6, -13, 1, 1, tiento); r.rect(5, -13, 1, 1, tiento); r.rect(-6, -4, 1, 1, tiento); r.rect(5, -4, 1, 1, tiento);
+        });
+        // 🦌 (La carne secándose: una vara sobre dos horquetas, con las tiras colgando.)
+        if (p.tipo === 'secadero') return pieza(en, E.fuego, (r) => {
+          const palo = os('#5e4634'), carne = os('#7a2e22'), seca = os('#5a221a');
+          r.rect(-9, -11, 1, 11, palo); r.rect(8, -11, 1, 11, palo); r.rect(-10, -12, 3, 1, palo); r.rect(7, -12, 3, 1, palo);
+          r.rect(-9, -11, 18, 1, palo);
+          for (const [x, l, c] of [[-7, 4, carne], [-4, 5, seca], [-1, 3, carne], [2, 5, carne], [5, 4, seca]]) r.rect(x, -10, 2, l, c);
+        });
+        // 🦌 (Los cueros apilados en el suelo, doblados.)
+        if (p.tipo === 'cueros') return pieza(en, E.fuego, (r) => {
+          r.rect(-6, -2, 12, 2, os('#8a6844')); r.rect(-5, -4, 10, 2, os('#a07c52')); r.rect(-4, -5, 8, 1, os('#b8925e'));
+          r.rect(-6, -2, 1, 2, os('#6a4c30')); r.rect(5, -4, 1, 2, os('#7a5a38'));
+        });
         // (La batea, con una pala clavada al lado.)
         if (p.tipo === 'batea') return pieza(en, E.fuego, (r) => {
           r.rect(-5, -2, 10, 2, os('#6a5a48')); r.rect(-4, -3, 8, 1, os('#8a7a64'));
@@ -1953,7 +1985,14 @@ export function createCampoScene(services) {
     }
     r.rect(8, h - 18, 60, 5, 'rgba(20,14,10,0.7)');
     r.rect(9, h - 17, Math.round(58 * estado.aguante), 3, yo.reventado ? '#b04030' : '#d8b060');
-    r.text(yo.aPie ? (yo.cubierto ? TC.ayudaCubierto : TC.ayudaAPie) : TC.ayuda, w - 6, h - 6, '#e8d8b0', 'right', { tam: 6 });
+    // (🔁 2026-11-30: con [SHIFT] y [H] la ayuda a pie no entraba en un renglón y se pisaba con lo de la izquierda: larga,
+    // va en dos, cortada por el medio entre una tecla y otra.)
+    const ayuda = yo.aPie ? (yo.cubierto ? TC.ayudaCubierto : TC.ayudaAPie) : TC.ayuda;
+    if (ayuda.length > 90) {
+      const partes = ayuda.split(' · '), mitad = Math.ceil(partes.length / 2);
+      r.text(partes.slice(0, mitad).join(' · '), w - 6, h - 15, '#e8d8b0', 'right', { tam: 6 });
+      r.text(partes.slice(mitad).join(' · '), w - 6, h - 6, '#e8d8b0', 'right', { tam: 6 });
+    } else r.text(ayuda, w - 6, h - 6, '#e8d8b0', 'right', { tam: 6 });
     dibujarDeDonde(r, w, h, cam);
     if (yo.escondido) r.text(TC.escondido, 8, h - 30, '#c8d8a8', 'left', { tam: 7 });
     // 🩸 La vida, cuando no está entera.
@@ -2155,6 +2194,16 @@ export function createCampoScene(services) {
       r.text(TC.mapa.pista, Math.round(cx), Math.round(cy), SELLO, 'center', { tam: 6, halo: false });
     }
     if (estado.vistos.includes('rennick')) marca(enPlano('rennick').x, enPlano('rennick').y, TC.mapa.rennick, SELLO);
+    // 🦌 (Lo que te dijeron los cazadores: dónde vieron caza hoy. Mañana ya no vale.)
+    const dc = estado.datoCaza;
+    if (dc && dc.dia === (gameState.tiempo ? gameState.tiempo.dia : 0)) {
+      for (const q of dc.marcas) {
+        const [x, y] = P(q.x / ESCALA + M.x, q.y / (ESCALA * PROF) + M.y), cx = Math.round(x), cy = Math.round(y);
+        r.rect(cx - 2, cy - 2, 1, 1, TINTA); r.rect(cx + 1, cy - 2, 1, 1, TINTA); r.rect(cx - 1, cy - 1, 2, 2, TINTA);
+        r.rect(cx - 2, cy + 1, 1, 1, TINTA); r.rect(cx + 1, cy + 1, 1, 1, TINTA);
+        r.text(TC.mapa.caza[q.tipo], cx, cy + 9, TINTA, 'center', { tam: 6, halo: false });
+      }
+    }
     // 🧪 (Para probar: los campamentos de paso, cada grupo con su color —CAMPO.depurar—. Lleno, donde está hoy; hueco,
     // las otras paradas de su agenda. Abajo a la izquierda, qué es cada color.)
     const DP = CAMPO.depurar;

@@ -148,6 +148,15 @@ export const CAMPO = {
           { en: [172.5, 152], dias: 4 }, { en: null, dias: 2 }],
       },
       {
+        // 🦌 LOS CAZADORES DE CUEROS (2026-11-30): por las Lomas del Oeste, donde andan el venado, el berrendo y la
+        // tropilla de guanacos. Tres paradas de tres días, con un día de camino entre una y otra. `vuelven`: lo que les
+        // hagas vale esa parada; en la próxima están de nuevo (si los matas a todos, ver `cazadores.vacia`).
+        id: 'cazadores', tipo: 'cazadores', gente: 3, oro: [30, 60], desde: 0, vuelven: true,
+        armas: ['winchester', 'escopeta', 'escopeta'],
+        agenda: [{ en: [48, 116], dias: 3 }, { en: null, dias: 1 }, { en: [56, 142], dias: 3 }, { en: null, dias: 1 },
+          { en: [36, 136], dias: 3 }, { en: null, dias: 1 }],
+      },
+      {
         // 🛞 (Una sola vez: desde el día `desde`, `dias` días al costado del Camino de las Carretas, entre el Paso del Oro y
         // Puesto Seco. Si no haces nada, se van y queda la carreta rota —`restos`—.)
         id: 'colonos', tipo: 'colonos', gente: 2, oro: [10, 25], desde: 1, unaVez: true, restos: true,
@@ -175,6 +184,32 @@ export const CAMPO = {
         agenda: [{ en: [28, 86], dias: 1 }],
       },
     ],
+    /**
+     * 🦌 LOS CAZADORES DE CUEROS (2026-11-30, Santi: "de animales. Que paguen más el cuero pero menos la carne. Que te
+     * digan el dato de la caza. Son 3, Winchester y dos escopetas. Si intentas robarles a punta de pistola, cuando te des
+     * vuelta para irte puede que te tiren por la espalda (50-50). Si le disparas a uno, todos se van a las armas… y si
+     * solo queda uno con menos de 35 de vida escapa").
+     *  - `cambio`: la carne a `carne` la porción (hasta `max` por parada; los buscadores pagan 6) y los cueros (y los
+     *    cuernos) a `cuero` veces lo que paga el almacén.
+     *  - `dato`: te dicen dónde vieron caza buena hoy (venado, berrendo, guanaco), a menos de `radio` metros, los
+     *    `cuantos` mejores, y te lo marcan en el mapa. Una vez por parada.
+     *  - `robar`: a punta de pistola, su plata y el `fardo` de cueros (al perista, caliente). Al darte vuelta para irte
+     *    —mirando a más de `daLaEspalda` radianes de ellos, a menos de `espaldaHasta` metros—, con `espalda` de
+     *    chance te tiran (se sortea al robarles).
+     *  - `huye`: como los bandidos, pero con `vida` 35: escapa el último, herido; si lo alcanzas, se planta.
+     *  - `vacia`: si los matas a todos, a los tantos días anda otro grupo (con otras caras). Si les robas, se van al día
+     *    siguiente y vuelven en su próxima parada.
+     */
+    cazadores: {
+      cambio: { carne: 3, max: 4, cuero: 1.25 },
+      dato: { radio: 180, cuantos: 3 },
+      robar: { recompensa: 40, fama: 2, honor: -15 },
+      fardo: [45, 75],
+      espalda: 0.5, daLaEspalda: 1.9, espaldaHasta: 30,
+      huye: { vida: 35, margen: 0.9 },
+      vacia: 5,
+      alTirar: 'pelear',
+    },
     buscadores: {
       cambio: { carne: 6, max: 3 },
       robar: { recompensa: 40, fama: 2, honor: -10 },

@@ -3111,7 +3111,9 @@ del Malpaís. Se les puede llegar con sigilo, como a los guardias del tren
 (agachado no te oyen; de espaldas no te ven), y a pie **[SHIFT]** te pega a una
 piedra, caja, barril, carpa o carreta: clic derecho para asomarte y tirar. Si te
 pega alguien que no se ve, una flecha roja en el borde dice de dónde. A pie,
-**[H]** le silba al caballo: si está a menos de 230 m, viene solo.
+**[H]** le silba al caballo: si está a menos de 230 m, viene solo. En las Lomas del Oeste
+acampan **cazadores de cueros**: te pagan los cueros mejor que el almacén y te
+marcan en el mapa dónde vieron caza ese día.
 
 Lo que sigue: que el caballo comprado perdone también el salto al techo (hoy
 `saltoPreciso` lo lee el galope pero la barra del techo usa una constante

@@ -18,6 +18,9 @@ Detalle en NOTAS-DISENO (2026-11-29 al 2026-11-30):
   **flecha roja** de dónde vino el tiro, y **vista alejada siempre a caballo**.
 - **[H] silbarle al caballo** (`CAMPO.silbido`): hasta 230 m, busca el camino, los bandidos cerca lo oyen.
 - Lomas del sureste redibujadas; piernas que no se movían, arregladas.
+- **Cazadores de cueros** (grupo `cazadores`, `CAMPO.acampados.cazadores`): compran cueros caro y carne barata, te
+  marcan la caza del día en el mapa, robarles puede costarte un tiro por la espalda (50-50), y vuelven en su próxima
+  parada.
 - **La huida de los bandidos** (`huye`): sólo con 30 de vida o menos y solos; si los alcanzas, se plantan al 90% del
   alcance de su arma y tiran hasta que sales de su alcance.
 

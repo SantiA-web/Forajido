@@ -31,7 +31,13 @@
  * la rueda (pasa una parte del día; más honor; se van al día siguiente) o robarles: la primera vez el padre se planta; si
  * tiras un tiro, se rinden (no pelean ni escapan: con la carreta rota, no tienen adónde) y ahí sí. Si no haces nada, a los
  * días se van y queda la carreta rota (`restos`).
- * ⏭️ Después: los cazadores de cueros y los bandidos.
+ *
+ * 🦌 LOS CAZADORES DE CUEROS (2026-11-30, Santi: "de animales. Que paguen más el cuero pero menos la carne. Que te digan
+ * el dato de la caza. Son 3, Winchester y dos escopetas. Si intentas robarles a punta de pistola, cuando te des vuelta
+ * para irte puede que te tiren por la espalda (50-50). Si le disparas a uno, todos se van a las armas"). Por las Lomas
+ * del Oeste, con los cueros estaqueados y la carne secándose. Con [E]: charlar, preguntar dónde hay caza (te lo marcan
+ * en el mapa), venderles cueros (más que el almacén) y carne (menos que los buscadores), o robarles la plata y el fardo
+ * de cueros. Lo que les hagas vale esa parada (`vuelven`): en la próxima están de nuevo.
  *
  * ⚠️ DIBUJO: la gente es la del tren (el pasajero, sentado sobre un tronco). Carpas, fuego, mula y batea: figuras
  * básicas, como el resto de los lugares del campo (las dibuja campoScene en `piezasDe`).
@@ -66,6 +72,17 @@ const ARMADO = {
     bajas: [[-18, -54, 'caja'], [74, -14, 'barril'], [-100, -4, 'caja']],
     // (Los que se sientan alrededor del fuego: el ángulo de cada uno, a `ronda` del fuego.)
     ronda: 30, sentados: [-2.5, -0.45, 1.35, 2.6],
+  },
+  // 🦌 (Los cazadores: dos carpas, dos caballos, la carreta de carga —sin lona— con la que llevan los cueros, los cueros
+  // estaqueados al viento, la carne secándose en su vara y un cajón y un barril. `cosas`: piezas que sólo se dibujan.)
+  cazadores: {
+    // (🔁 La de la izquierda iba en #b8a47a y en las lomas se perdía con la arena: sólo se veía la puerta.)
+    carpas: [[-74, -32, '#968462'], [44, -48, '#a89470']],
+    mulas: [[112, -4, '#6b4a30'], [126, 8, '#4a3020']],
+    batea: null, carreta: [-64, 48], carretaTipo: 'carga', rueda: null,
+    bajas: [[-24, -58, 'caja'], [78, -12, 'barril'], [30, 56, 'caja']],
+    cosas: [[-150, -4, 'estaca'], [-134, -22, 'estaca'], [96, -46, 'estaca'], [6, -88, 'secadero'], [58, 30, 'cueros']],
+    ronda: 28, sentados: [-2.4, -0.6, 1.4],
   },
   // 🛞 (La carreta, con la rueda partida tirada al lado; una carpa chica y las dos mulas.)
   colonos: {
@@ -127,7 +144,10 @@ const armadoDe = (tipo) => ARMADO[tipo] || ARMADO.buscadores;
 // (🛞 `pasarParte(texto, luego)`: pasa una parte del día con el cielo, como esperar —para arreglar la rueda—.)
 export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, decir, menu, TC, audio, subirFama, darAgua, libre = () => true,
   james = null, soltar = null, alcanceDe = () => 0, rocas = () => [], tapa = () => false, puedenTirar = () => true, pasarParte = null, puedePasarParte = () => true,
-  comoVa = () => ({ ruido: 1, vista: 1, oculto: false }), vistaDeNoche = 0.5, tirarDinamita = null, darDinamita = () => false, bultosMax = 2 }) {
+  comoVa = () => ({ ruido: 1, vista: 1, oculto: false }), vistaDeNoche = 0.5, tirarDinamita = null, darDinamita = () => false, bultosMax = 2,
+  caza = null, datoCaza = null }) {
+  // (🦌 Para los cazadores: `caza` —CAMPO.caza, lo que vale cada cuero— y `datoCaza(x, y)` —la caza buena de hoy cerca
+  // de ahí, [{ tipo, n }], que además queda marcada en el mapa—.)
   // (🏴 Para los bandidos: `comoVa()` —cuánto ruido haces y cuánto se te ve, como para los animales, y si estás metido en
   // una mata—, `tirarDinamita(desde, meta, gastado)`, `darDinamita()` —un cartucho más para ti, si te cabe— y
   // `bultosMax` —lo que te cabe en el caballo—.)
@@ -213,6 +233,11 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
         if (F && F.clave !== p.clave) continue;
         // (🔗 Les robaste y siguen ahí: a los `rehace` días juntaron otro botín.)
         if (gr.fija && G.robadoDia != null && dia >= G.robadoDia + BA.cadena.rehace) { G.botinVez = (G.botinVez || 0) + 1; G.robadoDia = null; }
+      } else if (gr.vuelven) {
+        // (🦌 Lo que pasó vale sólo esta parada. Si los mataste a todos, nadie hasta `vacia` días después.)
+        if (F && F.clave !== p.clave) F = null;
+        if (F && !(F.abandonado || F.dia === dia)) continue;
+        if (!F && G.vacioHasta != null && dia < G.vacioHasta) continue;
       } else if (F && !(F.clave === p.clave && (F.abandonado || F.dia === dia))) continue;
       const llave = gr.id + '|' + p.clave, armados = armadosDe();
       let a = armados.get(llave);
@@ -243,7 +268,7 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
       const arma = (gr.armas || [])[i] || null;
       // (👁️ `miraFuego`: para dónde mira tranquilo, sentado. `sosp`: su sospecha, de 0 a 1 —ver `vigilar`—.)
       gente.push({ i, x: muerto ? muerto.x : x, y: muerto ? muerto.y : y, sx: x, sy: y, mira: Math.atan2(p.y - y, p.x - x), miraFuego: Math.atan2(p.y - y, p.x - x), sosp: 0, sospMem: 0,
-        muerto: !!muerto, fuera: false, fase: 0, ent: { _aspecto: sortearAspecto('pasajero', azarFijo(gr.id + (gr.bandidos ? p.clave : '') + i)) },
+        muerto: !!muerto, fuera: false, fase: 0, ent: { _aspecto: sortearAspecto('pasajero', azarFijo(gr.id + (gr.bandidos ? p.clave : '') + (gr.vuelven && G.gen ? 'g' + G.gen : '') + i)) },
         arma, vida: 100, balas: arma ? ARMAS_GUARDIA[arma].cargador : 0, recarga: 0, pelea: false, plan: null, oculto: false, camina: false,
         // (🏃 `avanza`: te va a buscar. 🏴 `lado`: rodea por ese costado. `guardia`: el que hace guardia de noche.)
         avanza: !!arma && (gr.avanza || P.avanza.armas).includes(arma),
@@ -272,6 +297,14 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
       if (!a.gr.bandidos && deNoche() && !a.abandonado && !a.despiertos && !j.aPie && lejosDe(j.x, j.y, a) < C.cerca * 2 * M) { a.despiertos = true; a.comoDesperto = 'caballo'; audio.play('cock'); }
       // 🏴 Los bandidos te vigilan: de día todos, de noche el de guardia.
       if (a.gr.bandidos && !a.huyen && !a.abandonado && !j.caido) vigilar(a, dt);
+      // 🦌 Les robaste a punta de pistola: si te das vuelta para irte, puede que te tiren (se sorteó al robarles).
+      if (a.espalda != null && !a.huyen && !j.caido) porLaEspalda(a, j, dt);
+      // 🦌 (Los que vuelven: muertos todos, el próximo grupo tarda `vacia` días.)
+      if (a.gr.vuelven && !a.vaciado && a.gente.every((p) => p.muerto)) {
+        a.vaciado = true;
+        const Gv = guardadoDe(a.id);
+        Gv.vacioHasta = hoy() + C[a.gr.tipo].vacia; Gv.gen = (Gv.gen || 0) + 1;
+      }
       if (!a.huyen) continue;
       // 🔫 Los armados pelean (ver `pelear`).
       const J = james ? james() : null;
@@ -282,26 +315,8 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
       // por dónde, se quedan.)
       // 🏴 Los bandidos: el que está muy herido escapa; el que dejó de pelear —te fuiste lejos— vuelve a su lugar.
       if (a.gr.bandidos) {
-        const vv = vivos(a), H = BA.huye;
-        // (🔁 2026-11-30, Santi: "un bandido nunca huya si quedan mínimo 2. O sea, un bandido solo huye cuando tiene 30 de
-        // vida o menos y está solo. Y si yo me acerco lo suficiente que se dé vuelta y me dispare". Antes escapaba
-        // cualquiera con menos de 20, y el último con menos de 60. Ahora: con `vida` o menos y sin otro que siga
-        // peleando. 🔁 Santi: "la cantidad de distancia debería depender del arma, cuando tenga un poco más del margen
-        // mínimo para que la bala llegue se planta y dispara hasta que te vayas del rango": si quedas a `margen` del
-        // alcance de su arma, se planta y pelea; cuando sales de su alcance, vuelve a escapar. Sin arma, sólo escapa.)
-        for (const p of vv) {
-          const d = J && !j.caido && p.arma ? aTi(J, p.x, p.y, P.pecho) * M : Infinity, alcance = p.arma ? alcanceDe(p.arma) : 0;
-          if (p.huye && d < alcance * H.margen) {
-            p.huye = false; p.pelea = true; p.acorralado = true; p.plan = null; p.meta = null; p.t = 0; p.oculto = false;
-            decir(TC.acampados[a.gr.tipo].encara, 2.5);
-            continue;
-          }
-          const solo = !vv.some((q) => q !== p && q.pelea);
-          if (p.pelea && p.vida <= H.vida && solo && !(p.acorralado && d <= alcance)) {
-            p.pelea = false; p.huye = true; p.oculto = false; p.vuelve = false;
-            decir(TC.acampados[a.gr.tipo].huyen, 3);
-          }
-        }
+        const vv = vivos(a);
+        huirOPlantarse(a, vv, J, j, BA.huye);
         for (const p of vv) if (p.vuelve && ir(p, p.sx, p.sy, dt)) { p.vuelve = false; p.mira = Math.atan2(a.y - p.y, a.x - p.x); }
         // (Todos de vuelta: se calman, pero ya te conocen —`enojados`—: la próxima vez no avisan.)
         if (vv.length && vv.every((p) => !p.pelea && !p.vuelve && !p.huye)) {
@@ -310,7 +325,7 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
           continue;
         }
         if (!vv.length && !a.resuelto) resolver(a);
-      }
+      } else if (C[a.gr.tipo].huye) huirOPlantarse(a, vivos(a), J, j, C[a.gr.tipo].huye);
       for (const p of vivos(a)) {
         // (🔁 2026-11-30, Santi: "se mueven sin mover las piernas". Acá se le borraba el `camina` que acababa de poner
         // `pelear`: el que corría a cubrirse se dibujaba con las piernas quietas. Ahora lo pone `pelear` cada cuadro;
@@ -331,6 +346,53 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
       // (🏴 Se fue el último —el que escapaba—: se resuelve la cadena.)
       if (a.gr.bandidos && !vivos(a).length && !a.resuelto) resolver(a);
     }
+  }
+
+  /**
+   * 🏃 QUIÉN ESCAPA Y QUIÉN SE PLANTA (`H`: BA.huye para los bandidos, o el `huye` de los cazadores).
+   * (🔁 2026-11-30, Santi: "un bandido nunca huya si quedan mínimo 2. O sea, un bandido solo huye cuando tiene 30 de vida
+   * o menos y está solo. Y si yo me acerco lo suficiente que se dé vuelta y me dispare". Antes escapaba cualquiera con
+   * menos de 20, y el último con menos de 60. Ahora: con `vida` o menos y sin otro que siga peleando. 🔁 Santi: "la
+   * cantidad de distancia debería depender del arma, cuando tenga un poco más del margen mínimo para que la bala llegue
+   * se planta y dispara hasta que te vayas del rango": si quedas a `margen` del alcance de su arma, se planta y pelea;
+   * cuando sales de su alcance, vuelve a escapar. Sin arma, sólo escapa. 🦌 Los cazadores, igual, con 35: "si solo
+   * queda uno con menos de 35 de vida escapa".)
+   */
+  function huirOPlantarse(a, vv, J, j, H) {
+    for (const p of vv) {
+      const d = J && !j.caido && p.arma ? aTi(J, p.x, p.y, P.pecho) * M : Infinity, alcance = p.arma ? alcanceDe(p.arma) : 0;
+      if (p.huye && d < alcance * H.margen) {
+        p.huye = false; p.pelea = true; p.acorralado = true; p.plan = null; p.meta = null; p.t = 0; p.oculto = false;
+        decir(TC.acampados[a.gr.tipo].encara, 2.5);
+        continue;
+      }
+      const solo = !vv.some((q) => q !== p && q.pelea);
+      if (p.pelea && p.vida <= H.vida && solo && !(p.acorralado && d <= alcance)) {
+        p.pelea = false; p.huye = true; p.oculto = false; p.vuelve = false;
+        decir(TC.acampados[a.gr.tipo].huyen, 3);
+      }
+    }
+  }
+
+  /**
+   * 🦌 LES ROBASTE A PUNTA DE PISTOLA (`a.espalda`: true si te van a tirar, sorteado al robarles; false, que no). Mientras
+   * los mires, nada. Si te das vuelta —mirando a más de `daLaEspalda` de ellos— a menos de `espaldaHasta` metros, y
+   * les tocó tirarte, van a las armas. Lejos, ya está: `espalda` queda null.
+   */
+  function porLaEspalda(a, j, dt) {
+    const B = C[a.gr.tipo];
+    if ((a.espaldaT = (a.espaldaT || 0) + dt) < 0.6) return;
+    if (lejosDe(j.x, j.y, a) > B.espaldaHasta * M) { a.espalda = null; return; }
+    // (A pie, para donde miras; a caballo, para donde vas. En el suelo, sin lo achatado.)
+    const mira = j.aPie ? j.mira ?? Math.PI / 2 : null;
+    const cara = j.aPie ? Math.atan2(Math.sin(mira) / PROF, Math.cos(mira)) : j.rumbo;
+    const alFuego = Math.atan2((a.y - j.y) / PROF, a.x - j.x);
+    if (Math.abs(Math.atan2(Math.sin(cara - alFuego), Math.cos(cara - alFuego))) < B.daLaEspalda) return;
+    const tiran = a.espalda;
+    a.espalda = null;
+    if (!tiran) return;
+    decir(TC.acampados[a.gr.tipo].porLaEspalda, 3);
+    espantar(a);
   }
 
   /**
@@ -874,7 +936,8 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
         if (t.forma === 'pila') continue;
         const w = t.forma === 'carreta' ? CARRETA.choca[0] : t.forma === 'baja' ? t.r : CARPA_CHOCA[0];
         if (!lejos(t, w)) continue;
-        if (t.forma === 'carreta' && !a.gr.bandidos) { G.carretaRota = true; continue; }
+        // (🦌 La de los cazadores, como la de los bandidos: rota sólo esta parada.)
+        if (t.forma === 'carreta' && !a.gr.bandidos && !a.gr.vuelven) { G.carretaRota = true; continue; }
         if (t.forma === 'carreta') { (Pp.rotas || (Pp.rotas = [])).push('carreta'); continue; }
         (Pp.rotas || (Pp.rotas = [])).push(t.clave);
         pedazos.push({ tipo: t.forma === 'carpa' ? 'carpa' : t.cosa, x: t.x, y: t.y });
@@ -1030,6 +1093,27 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
     menu.abrir(T.titulo, opciones(), responder, cuerpo());
   }
 
+  /** 🦌 El fardo de cueros de los cazadores: lo que vale (siempre lo mismo para la misma parada). */
+  const fardoDe = (a) => entre(C[a.gr.tipo].fardo, hash(a.id + a.clave, 40));
+  /** 🦌 Cargarte el fardo (al perista; `caliente` si te vieron): texto del cartel, o `T.sinLugar` si no te cabe. */
+  function llevarFardo(a, Pp, caliente) {
+    const T = TC.acampados[a.gr.tipo], carga = estado().carga;
+    if (!carga) return T.sinLugar;
+    if (!carga.bultos) carga.bultos = [];
+    if (carga.bultos.length >= bultosMax) return T.sinLugar;
+    Pp.fardoTomado = true;
+    carga.bultos.push({ id: 'cueros', nombre: T.nombreFardo, nivel: 'comun', slots: 4, forma: [2, 2], dibujo: 'fardo', valor: fardoDe(a), caliente });
+    return null;
+  }
+  /** 🦌 Lo que valen tus cueros y cuernos con los cazadores (lo del almacén por `cambio.cuero`, menos lo agujereado). */
+  function cuerosQueTraes(B) {
+    const carga = estado().carga;
+    if (!carga || !caza) return { n: 0, valor: 0 };
+    let n = carga.cuernos || 0, valor = (carga.cuernos || 0) * (caza.animales.berrendo.trofeo || 0);
+    for (const [tipo, k] of Object.entries(carga.cueros || {})) { n += k; valor += k * caza.animales[tipo].cuero; }
+    return { n, valor: Math.max(0, Math.round((valor - (carga.menos || 0)) * B.cambio.cuero)) };
+  }
+
   /** La carne buena que llevas (porciones). */
   function carneQueLlevo() {
     const carga = estado().carga, dia = hoy();
@@ -1046,6 +1130,79 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
   function llevarComida(B) {
     const n = (B.robar && B.robar.comida) || 0, carga = estado().carga;
     if (n && carga) carga.comida = (carga.comida || 0) + n;
+  }
+
+  /**
+   * 🦌 [E] con los cazadores despiertos: charlar, dónde hay caza, venderles cueros y carne, o robarles a punta de pistola
+   * (la plata y el fardo; al darte vuelta, puede que te tiren). `Pp`: lo de esta parada.
+   */
+  function usarCazadores(a, T, B, G, Pp) {
+    const cuentas = (o) => TC.carreta.cuentas(o);
+    const opciones = () => {
+      if (a.robados) return [{ id: 'irse', texto: T.opciones.irse }];
+      const o = [{ id: 'charlar', texto: T.opciones.charlar }, { id: 'dato', texto: T.opciones.dato }];
+      const cu = cuerosQueTraes(B);
+      if (cu.n > 0) o.push({ id: 'cueros', texto: T.opciones.cueros(cu.n, cu.valor) });
+      const puede = Math.min(carneQueLlevo(), B.cambio.max - Pp.vendio);
+      if (puede > 0) o.push({ id: 'carne', texto: T.opciones.carne(puede, puede * B.cambio.carne) });
+      if (!Pp.oroTomado) o.push({ id: 'robar', texto: T.opciones.robar(a.oro, !Pp.fardoTomado) });
+      o.push({ id: 'irse', texto: T.opciones.irse });
+      return o;
+    };
+    const cuerpo = deNoche() && !a.vistoDeNoche ? T.despertaste[a.comoDesperto || 'caballo'] : deNoche() ? T.deNoche : T.cuerpo;
+    if (deNoche()) a.vistoDeNoche = true;
+    const seguir = (texto) => { menu.abrir(T.titulo, opciones(), responder, texto); return true; };
+    const responder = (id) => {
+      if (id === 'charlar') {
+        const texto = Pp.charlo ? T.yaCharlaron : T.rumores[a.p.lugar % T.rumores.length];
+        Pp.charlo = true;
+        return seguir(texto);
+      }
+      if (id === 'dato') {
+        if (Pp.dato) return seguir(T.yaDato);
+        Pp.dato = true;
+        const lista = datoCaza ? datoCaza(a.x, a.y) : [];
+        if (!lista.length) return seguir(T.sinDato);
+        // (Juntos por animal: "5 venados en dos lugares", no "3 venados y 2 venados".)
+        const porTipo = [];
+        for (const q of lista) { const t = porTipo.find((x) => x.tipo === q.tipo); if (t) { t.n += q.n; t.lugares++; } else porTipo.push({ tipo: q.tipo, n: q.n, lugares: 1 }); }
+        const nombres = porTipo.map((q) => T.bichos(q.tipo, q.n) + (q.lugares > 1 ? T.enLugares(q.lugares) : ''));
+        const dicho = nombres.length > 1 ? nombres.slice(0, -1).join(', ') + ' y ' + nombres[nombres.length - 1] : nombres[0];
+        audio.play('cover');
+        return seguir(T.dato(dicho));
+      }
+      if (id === 'cueros') {
+        const cu = cuerosQueTraes(B), carga = estado().carga;
+        carga.cueros = {}; carga.cuernos = 0; carga.menos = 0;
+        g().money += cu.valor;
+        audio.play('loot');
+        return seguir(T.vendisteCueros(cu.n, cu.valor));
+      }
+      if (id === 'carne') {
+        const n = Math.min(carneQueLlevo(), B.cambio.max - Pp.vendio), plata = n * B.cambio.carne;
+        sacarCarne(n); Pp.vendio += n; g().money += plata;
+        audio.play('loot');
+        return seguir(T.vendiste(n, plata));
+      }
+      if (id === 'robar') {
+        // 🧾 Con ellos mirando: te vieron. La plata y, si te cabe, el fardo (caliente). Se van al día siguiente.
+        Pp.oroTomado = true;
+        const fardo = !Pp.fardoTomado && !llevarFardo(a, Pp, true);
+        const Gm = g(), R = B.robar;
+        Gm.money += a.oro; Gm.honor = (Gm.honor || 0) + R.honor;
+        Gm.bounty = (Gm.bounty || 0) + R.recompensa;
+        if (R.fama > 0) subirFama(Gm, R.fama, { conRecompensa: false });
+        G.fin = { clave: a.clave, dia: hoy(), abandonado: false };
+        a.robados = true;
+        // (🎲 Se sortea ahora si te tiran al darte vuelta: Santi, "50-50".)
+        a.espalda = Math.random() < B.espalda; a.espaldaT = 0;
+        audio.play('cock');
+        decir(T.robaste(a.oro, fardo, cuentas({ recompensa: R.recompensa, fama: R.fama, honor: R.honor, testigo: true })), 4.5);
+        return false;
+      }
+      return false;
+    };
+    menu.abrir(T.titulo, opciones(), responder, cuerpo);
   }
 
   /**
@@ -1136,7 +1293,17 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
     // menú de charlar con nadie ahí.)
     if (a.abandonado || a.huyen || !vivos(a).length) {
       const op = P.oroTomado ? [] : [{ id: 'tomar', texto: T.opciones.tomar(a.oro) }];
+      // (🦌 Los cazadores dejan también el fardo de cueros.)
+      if (B.fardo && !P.fardoTomado) op.push({ id: 'fardo', texto: T.opciones.fardo(fardoDe(a)) });
       menu.abrir(T.titulo, [...op, { id: 'irse', texto: T.opciones.irse }], (id) => {
+        if (id === 'fardo' && !P.fardoTomado) {
+          const no = llevarFardo(a, P, false);
+          if (no) { decir(no, 2.5); return false; }
+          const Gm = g(); Gm.honor = (Gm.honor || 0) + B.robar.honor;
+          decir(T.tomasteFardo(cuentas({ honor: B.robar.honor, testigo: false })), 4);
+          audio.play('loot');
+          return false;
+        }
         if (id !== 'tomar') return false;
         if (P.oroTomado) return false;
         P.oroTomado = true;
@@ -1153,8 +1320,18 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
       // (🔁 La lata, una sola vez: después de llevártela, sólo despertarlos o irte.)
       // (🔁 Juez: con los colonos, despertarlos después de llevarte el cajón abría el menú amistoso.)
       const despertar = P.oroTomado && a.gr.tipo === 'colonos' ? [] : [{ id: 'despertar', texto: T.opciones.despertar }];
-      menu.abrir(T.titulo, [...(P.oroTomado ? [] : [{ id: 'robar', texto: T.opciones.robarDormidos(a.oro) }]), ...despertar,
+      const fardo = B.fardo && !P.fardoTomado ? [{ id: 'fardo', texto: T.opciones.fardo(fardoDe(a)) }] : [];
+      menu.abrir(T.titulo, [...(P.oroTomado ? [] : [{ id: 'robar', texto: T.opciones.robarDormidos(a.oro) }]), ...fardo, ...despertar,
         { id: 'irse', texto: T.opciones.irse }], (id) => {
+        // (🦌 El fardo de los cazadores, sin despertarlos: sólo el honor.)
+        if (id === 'fardo' && !P.fardoTomado) {
+          const no = llevarFardo(a, P, false);
+          if (no) { decir(no, 2.5); return false; }
+          const Gm = g(); Gm.honor = (Gm.honor || 0) + B.robar.honor;
+          decir(T.tomasteFardo(cuentas({ honor: B.robar.honor, testigo: false })), 4);
+          audio.play('loot');
+          return false;
+        }
         if (id === 'robar' && !P.oroTomado) {
           P.oroTomado = true;
           const Gm = g(); Gm.money += a.oro; Gm.honor = (Gm.honor || 0) + B.robar.honor;
@@ -1171,6 +1348,8 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
     }
     // 🛞 Los colonos, despiertos: su menú.
     if (a.gr.tipo === 'colonos') { usarColonos(a, T, B, G, P); return; }
+    // 🦌 Los cazadores, despiertos: su menú.
+    if (a.gr.tipo === 'cazadores') { usarCazadores(a, T, B, G, P); return; }
     // 🔥 Despiertos: charlar, vender carne, agua, o robarles.
     const opciones = () => {
       const o = [];
@@ -1258,7 +1437,9 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
           ...(AR.batea ? [{ tipo: 'batea', x: a.x + AR.batea[0], y: a.y + AR.batea[1] }] : []),
           // (🛞 La carreta; la rueda partida tirada al lado, hasta que se la arreglas.)
           // (🧨 Hecha pedazos: la pila, con la comida que se salvó si no te la llevaste.)
-          ...(AR.carreta ? [{ tipo: pila ? 'carretaRota' : 'carreta', x: a.x + AR.carreta[0], y: a.y + AR.carreta[1], rota: !a.gr.bandidos && !(F && F.arreglada) }] : []),
+          ...(AR.carreta ? [{ tipo: pila ? 'carretaRota' : 'carreta', x: a.x + AR.carreta[0], y: a.y + AR.carreta[1], modelo: AR.carretaTipo || 'colono', rota: !a.gr.bandidos && !a.gr.vuelven && !(F && F.arreglada) }] : []),
+          // (🦌 Los cueros estaqueados, la carne secándose y los cueros apilados: sólo se dibujan.)
+          ...(AR.cosas || []).map(([dx, dy, cosa]) => ({ tipo: cosa, x: a.x + dx, y: a.y + dy })),
           ...(AR.rueda && !pila && !(F && F.arreglada) ? [{ tipo: 'rueda', x: a.x + AR.rueda[0], y: a.y + AR.rueda[1] }] : []),
           ...(AR.bajas || []).map(([dx, dy, cosa], i) => ({ tipo: cosa, x: a.x + dx, y: a.y + dy, i })).filter((p) => !rotas.includes('baja' + p.i)),
           // (Los troncos donde se sientan, alrededor del fuego.)

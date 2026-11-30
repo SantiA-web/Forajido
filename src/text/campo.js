@@ -82,6 +82,58 @@ export const TC = {
       pelean: '¡Los buscadores sacan las armas! El que no tiene, escapa.',
       mataste: (cuentas) => 'Mataste a un buscador. ' + cuentas,
     },
+    // 🦌 (Los cazadores de cueros, 2026-11-30. Sin nada de la historia: gente de paso.)
+    cazadores: {
+      titulo: 'Cazadores de cueros',
+      cuerpo: 'Tres hombres curtidos por el sol, alrededor del fuego. Detrás, los cueros estaqueados al viento y tiras de carne secándose. Un Winchester apoyado en la carreta, dos escopetas a mano.\n"Si traes cueros, te pagamos mejor que en el pueblo. La carne, no tanto: de eso nos sobra."',
+      despertaste: {
+        caballo: 'Llegas a caballo en la oscuridad y los tres ya están de pie, con las armas.\n"Despacio, forastero… Bueno. Siéntate, si vienes en paz."',
+        aPie: 'Una rama cruje bajo tu bota y el del Winchester se sienta de golpe, apuntándote.\n"Despacio, forastero… Bueno. Siéntate, si vienes en paz."',
+        tiro: 'El tiro los despertó: los tres están afuera, con las armas, mirando a la oscuridad.\n"¿Fuiste tú? Nos espantas la caza."',
+      },
+      deNoche: 'Los tres siguen despiertos al lado del fuego, con las armas cerca.',
+      dormidos: 'Duermen. El fuego está bajo. Junto a la carreta, un fardo de cueros atado y la bolsa con lo que les pagaron.',
+      dormidosSinLata: 'Duermen. El fuego está bajo. La bolsa de la plata ya no está.',
+      abandonado: 'No queda nadie. Los cueros estaqueados, la carne secándose, el fardo de cueros y la bolsa con la plata.',
+      abandonadoSinLata: 'Los cueros estaqueados y la carne secándose. La bolsa de la plata ya no está.',
+      opciones: {
+        charlar: 'Charlar',
+        dato: 'Preguntar dónde hay caza',
+        cueros: (n, plata) => 'Venderles los cueros (' + n + ' por $' + plata + ')',
+        carne: (n, plata) => 'Venderles carne (' + n + (n === 1 ? ' porción' : ' porciones') + ' por $' + plata + ')',
+        robar: (oro, fardo) => 'Sacar el revólver y llevarte su plata ($' + oro + ')' + (fardo ? ' y el fardo de cueros' : ''),
+        robarDormidos: (oro) => 'Llevarte la bolsa de la plata sin despertarlos ($' + oro + ')',
+        fardo: (valor) => 'Llevarte el fardo de cueros (unos $' + valor + ' con el perista)',
+        despertar: 'Despertarlos',
+        tomar: (oro) => 'Llevarte la bolsa de la plata ($' + oro + ')',
+        irse: 'Irse',
+      },
+      // (Lo que cuentan, uno por cada lugar de su agenda.)
+      rumores: [
+        '"Hay una tropilla de guanacos por estas lomas. Bichos del sur, de un estanciero que los trajo y se le escaparon. El cuero vale el triple que el de un venado."',
+        '"Los del Malpaís bajan de las barrancas cuando les falta carne. A nosotros nos dejan en paz: les vendemos barato y no preguntamos."',
+        '"El berrendo no se alcanza a caballo, ni lo intentes. Quédate quieto, que es curioso: él se acerca a mirarte."',
+      ],
+      yaCharlaron: '"Ya te contamos lo que sabemos."',
+      dato: (lista) => '"Hoy vimos ' + lista + '. Te lo marco en el mapa."',
+      bichos: (tipo, n) => ({ venado: n > 1 ? n + ' venados' : 'un venado', berrendo: n > 1 ? n + ' berrendos' : 'un berrendo', guanaco: n > 1 ? 'la tropilla de guanacos (' + n + ')' : 'un guanaco' })[tipo] || tipo,
+      enLugares: (k) => ' en ' + (['', '', 'dos', 'tres'][k] || k) + ' lugares',
+      sinDato: '"Hoy no vimos nada que valga la bala. Pasa mañana."',
+      yaDato: '"Ya te dijimos dónde. Si no lo encuentras, es que se movieron."',
+      vendiste: (n, plata) => 'Te pagan $' + plata + ' por ' + n + (n === 1 ? ' porción' : ' porciones') + ' de carne. "Para los perros."',
+      vendisteCueros: (n, plata) => 'Los revisan uno por uno y te pagan $' + plata + ' por ' + n + '. "Buen trabajo."',
+      robaste: (oro, fardo, cuentas) => 'Te dan la bolsa' + (fardo ? ' y te cargan el fardo de cueros' : '') + ' sin quitarte los ojos de encima. $' + oro + '. ' + cuentas,
+      robasteDormidos: (oro, cuentas) => 'Te llevas la bolsa. Nadie se despierta. $' + oro + '. ' + cuentas,
+      tomaste: (oro, cuentas) => 'Te llevas la bolsa. $' + oro + '. ' + cuentas,
+      tomasteFardo: (cuentas) => 'Te cargas el fardo de cueros. ' + cuentas,
+      sinLugar: 'No te cabe más en el caballo.',
+      nombreFardo: 'Fardo de cueros',
+      porLaEspalda: '¡Te diste vuelta y te tiran por la espalda!',
+      huyen: 'El último de los cazadores escapa hacia las lomas.',
+      pelean: '¡Los cazadores van a las armas!',
+      encara: '"¡Basta de correr!" El cazador se da vuelta y te apunta.',
+      mataste: (cuentas) => 'Mataste a un cazador. ' + cuentas,
+    },
     // 🛞 (Los colonos varados. Textos provisorios: sin nada de la historia todavía —Santi, 2026-11-28—.)
     colonos: {
       titulo: 'Colonos varados',
@@ -337,6 +389,8 @@ export const TC = {
 
   mapa: {
     titulo: 'El desierto',
+    // (🦌 Lo que te marcan los cazadores.)
+    caza: { venado: 'venados', berrendo: 'berrendos', guanaco: 'guanacos' },
     tu: 'Tú',
     campamento: 'Campamento',
     granja: 'Granja',

@@ -21106,7 +21106,25 @@ obstáculos dados vuelta en el galope y la huida.
   90% del alcance de su arma (`huye.margen`) se da vuelta y tira; fuera de su alcance vuelve a escapar. Medido:
   escopeta 12,5 m, revólver 17 m, Winchester 21,5 m. Sin arma, sólo escapa.
 
-⚠️ Sin probar: el caballo subiendo a una meseta por su subida; cómo suena el silbido; la guardia de noche, poco medida.
+- ✅ **El campamento de cazadores de cueros** *(Santi: "falta el campamento de cazadores"; "de animales. Que paguen más
+  el cuero pero menos la carne. Que te digan el dato de la caza. Son 3, Winchester y dos escopetas. Si intentas robarles a
+  punta de pistola, cuando te des vuelta para irte puede que te tiren por la espalda (50-50). Si le disparas a uno, todos
+  se van a las armas… y si solo queda uno con menos de 35 de vida escapa")* (`CAMPO.acampados.cazadores`, grupo
+  `cazadores`):
+  - por las Lomas del Oeste, tres paradas de tres días; carpas, caballos, carreta de carga, cueros estaqueados, carne
+    secándose y cueros apilados (figuras básicas);
+  - venden: cueros y cuernos al 125% del almacén; carne a $3 (los buscadores, $6), hasta 4;
+  - **el dato de caza**: lo que hay hoy cerca (venado, berrendo, guanaco; `fauna.cazaCerca`), marcado en el mapa hasta
+    mañana;
+  - robarles: la plata y el **fardo de cueros** (al perista, caliente); se sortea 50-50 si te tiran al darte vuelta
+    (`porLaEspalda`). Dormidos, la bolsa o el fardo sin despertarlos;
+  - la huida es la de los bandidos con 35 (`huirOPlantarse`, ahora una sola para todos);
+  - **vuelven** (`vuelven`): lo que les hagas vale esa parada; muertos todos, otro grupo a los 5 días con otras caras.
+  - Números míos: plata $30-60, fardo $45-75, robo +40 recompensa, +2 fama, −15 honor.
+- ✅ La ayuda de abajo a pie va en dos renglones cuando no entra.
+
+⚠️ Sin probar: el caballo subiendo a una meseta por su subida; cómo suena el silbido; la guardia de noche, poco medida;
+las caras del grupo nuevo de cazadores.
 ⏭️ Sigue: lo que Santi diga del campo (terminar el campo antes de volver al tren).
 
 ---

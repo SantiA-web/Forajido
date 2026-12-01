@@ -1373,6 +1373,8 @@ export const UNIFORMES = {
   gris: { U: 25, V: 24, v: 23, w: 31, I: 24, T: 23, t: 31 },
   verde: { U: 43, V: 27, v: 26, w: 42, I: 27, T: 26, t: 42 },
   bordo: { U: 10, V: 9, v: 8, w: 39, I: 24, T: 23, t: 31 },
+  // 🪖 Los soldados y los alguaciles de Fuerte Bravo: el bordó de los guardias, en azul (campo, world/ley.js).
+  azul: { U: 20, V: 19, v: 18, w: 40, I: 24, T: 23, t: 31 },
 };
 /** El color de cada sombrero (el del guardia y el bombín, negros; el de paja, claro con cinta). */
 const COLOR_SOMBRERO = {
@@ -2506,8 +2508,10 @@ function armasDadoVuelta(q, girado, colores) {
  * `ang` (hacia dónde, en el dibujo), suelta las riendas y apunta como el guardia de a pie, con los brazos del arma.
  * Sentado derecho, la silla debajo y la funda vacía. Las riendas quedan sobre la cabeza de la silla.
  */
-export function lienzoJineteGente({ aspecto = {}, tipo = 'guardia', vista = 'lado', cuadro = null, silla = true, rifle = true, fino = false, empuna = null, ang = 0 }, luz = 0, destello = false) {
-  const clave = [JSON.stringify(aspecto), tipo, vista, cuadro ?? 'Q', silla, rifle, fino, luz, destello, empuna ?? '', empuna != null ? Math.round(ang * 100) : ''].join('|');
+export function lienzoJineteGente({ aspecto = {}, tipo = 'guardia', vista = 'lado', cuadro = null, silla = true, rifle = true, fino = false, empuna = null, ang = 0, arma = 'winchester' }, luz = 0, destello = false) {
+  // (⚖️ `arma`: 'colt' para el alguacil de revólver del campo: apunta con el Colt del guardia de a pie, y el rifle sigue
+  // en la funda de la silla.)
+  const clave = [JSON.stringify(aspecto), tipo, vista, cuadro ?? 'Q', silla, rifle, fino, luz, destello, empuna ?? '', empuna != null ? Math.round(ang * 100) : '', arma].join('|');
   let g = jinetes.get(clave);
   if (g) return g;
   if (jinetes.size > 600) jinetes.clear();
@@ -2522,7 +2526,7 @@ export function lienzoJineteGente({ aspecto = {}, tipo = 'guardia', vista = 'lad
    * (apunta para arriba) o de frente (para abajo), que es como gira el de a pie.
    */
   // (Recién sacado, con el rifle todavía cruzado, sigue de costado: se da vuelta al encararlo.)
-  const girado = apunta && empuna >= 0.5 && vista === 'lado' && Math.abs(ang) >= GIRA_EN ? (ang < 0 ? 'espalda' : 'frente') : null;
+  const girado = apunta && arma === 'winchester' && empuna >= 0.5 && vista === 'lado' && Math.abs(ang) >= GIRA_EN ? (ang < 0 ? 'espalda' : 'frente') : null;
   let q;
   if (girado) {
     const torso = cuadroGente({ ...aspecto, tipo, vista: girado, piernas: 'M0', ang: 0, brazos: { lista: [], props: [] }, fino });
@@ -2537,13 +2541,13 @@ export function lienzoJineteGente({ aspecto = {}, tipo = 'guardia', vista = 'lad
     armasDadoVuelta(q, girado, aspecto.chaqueta ? { ...colores, L: 37, C: 36, c: 35 } : colores);
   } else {
     q = apunta
-      ? cuadroGente({ ...aspecto, tipo, vista, piernas, ang, arma: 'winchester', empuna, fino })
+      ? cuadroGente({ ...aspecto, tipo, vista, piernas, ang, arma, empuna, fino })
       : cuadroGente({ ...aspecto, tipo, vista, piernas, ang: 0, brazos: M.brazos, fino });
   }
   if (apunta && silla) {
     // La silla, debajo de todo lo que ya está dibujado.
     q.idx = q.idx.slice(); q.duenio = q.duenio.slice();
-    for (const [x, y, c] of puntosDeSilla(vista, { rifle, vacia: true })) {
+    for (const [x, y, c] of puntosDeSilla(vista, { rifle, vacia: arma === 'winchester' })) {
       const k = y * ANCHO + x;
       if (x < 0 || y < 0 || x >= ANCHO || y >= ALTO || q.idx[k] >= 0) continue;
       q.idx[k] = c; q.duenio[k] = PARTE.silla;

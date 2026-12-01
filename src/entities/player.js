@@ -1002,7 +1002,9 @@ function updateWeapon(p, dt, world, puedeTirar = true) {
   // 🎯 Arriba, además, sólo donde te pueden pegar (`puedeTirarDesdeElTecho`).
   const canShoot = puedeTirar && (!p.cover || p.peek >= CONFIG.player.peekShootAt);
 
-  if (input.mouse.down && p.fireTimer <= 0 && canShoot) {
+  // (🔁 También el recién apretado: con un clic cortito —apretar y soltar entre dos cuadros— `down` ya era false y el tiro se
+  // perdía. Santi: "arreglá el click cortito".)
+  if ((input.mouse.down || input.mouse.pressed) && p.fireTimer <= 0 && canShoot) {
     if (p.ammo > 0) shoot(p, world);
     else startReload(p, world);
   }

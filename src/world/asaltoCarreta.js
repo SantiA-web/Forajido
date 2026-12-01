@@ -45,7 +45,8 @@ const entre = ([a, b], u) => Math.round(a + (b - a) * u);
  * `carretas` (world/carretas.js), `C` (CAMPO.carretas), `PROF`, `g()` (gameState), `decir`, `menu`, `TC` (los textos
  * del campo), `audio`, `subirFama` (systems/historia.js), `james()` y `herirJames()` (ver world/escopeteros.js).
  */
-export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audio, subirFama, james, herirJames, galope, libre, pueblos = () => [], piedra = () => null, rocas = () => [], baja = null, pierde = 0.5 }) {
+export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audio, subirFama, james, herirJames, galope, libre, pueblos = () => [], piedra = () => null, rocas = () => [], baja = null, pierde = 0.5,
+  crimen = () => {}, ley = () => null }) {
   const A = C.asalto, M = carretas.POR_METRO, T = TC.carreta;
   /** El asalto de ahora: { id, fase: 'apunta' | 'frenada', t, suelta, tomoPlata, tomoCarga, tomoCofre, testigos, mato, bajado, forzando }. */
   let asalto = null;
@@ -76,6 +77,8 @@ export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audi
     const K = A.cuentas, G = g(), D = K.denuncia || {}, fama = D.fama ?? (K.fama[c.tipo] || 0), n = D.recompensa ?? recompensaDe(c.tipo);
     G.bounty = (G.bounty || 0) + n;
     if (fama > 0) subirFama(G, fama, { conRecompensa: false });
+    // (⚖️ Los alguaciles van a donde la amenazaste: el testigo ya está en el pueblo.)
+    crimen(SU.desde ? SU.desde.x : c.x, SU.desde ? SU.desde.y : c.y, { testigo: true, yaAvisaron: true });
     decir(T.denuncia(T.titulo[c.tipo] || T.titulo.carga, destino.nombre, n), 4.5);
   };
   /** 🔁 La recompensa por robar cada tipo (revisión: era 150 para todas; robar a unos colonos por $17 costaba lo mismo). */
@@ -89,6 +92,58 @@ export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audi
   const estados = () => carretas.estados();
   const estadoDe = (id) => estados()[id] || (estados()[id] = {});
   const buscar = (id) => carretas.activas.find((c) => c.id === id) || null;
+
+  // ── 🛞 LOS TESTIGOS DE LA CARRETA LLEVAN LA NOTICIA (2026-12-01, Santi: "arreglá lo que falta"; como el testigo de
+  // los campamentos). Antes el aviso salía solo, a galope y sin verse, y la recompensa subía en el momento. Ahora los
+  // que quedan vivos de esa carreta —el conductor, los pasajeros, sus guardias— se la llevan: cuando quedan a más de
+  // `aviso.seVa` metros de ti, el aviso llega cuando llegaría la carreta (y recién ahí suben la recompensa y la fama);
+  // si los matas a todos antes, nadie avisa. Si sólo te vio alguien de otra carreta, como antes.
+  /** { idDeCarreta: [ids de los avisos que lleva] }. (No se guarda: al volver al campo, `ley.alVolver` los da por llegados.) */
+  const llevan = {};
+  /** Si queda alguien vivo de esta carreta que te vio. */
+  function testigoPropio(c) {
+    const E = estadoDe(c.id), V = volviendo[c.id];
+    return !E.muerto || escopeteros.vivo(c) || escolta.vivos(c) || (c.tipo === 'diligencia' && !E.destrozada && dePasajeros(c, botinDe(c)).n > 0)
+      || !!(V && V.pasajeros.some((p) => !p.muerto)) || !!(asalto && asalto.id === c.id && asalto.pasajeros && asalto.pasajeros.some((p) => !p.muerto));
+  }
+  /** Sin la ley (o sin pueblo en el área), como antes: la recompensa y la fama en el momento. */
+  function cobrarYa(d) {
+    if (!d) return;
+    const G = g();
+    if (d.recompensa) G.bounty = (G.bounty || 0) + d.recompensa;
+    if (d.fama > 0) subirFama(G, d.fama, { conRecompensa: false });
+  }
+  /**
+   * 🧾 Un crimen en la carreta `c`: sin testigo, lo encuentran mañana; con testigo de la carreta, se lleva la noticia
+   * (`debe`: lo que sube cuando llega); si sólo te vio otro, como antes. Devuelve true si la recompensa queda esperando.
+   */
+  function cuenta(c, x, y, testigo, debe) {
+    if (!testigo) { crimen(x, y, { testigo: false }); return false; }
+    const Ly = ley();
+    if (!Ly || !c || !testigoPropio(c)) { cobrarYa(debe); crimen(x, y, { testigo: true }); return false; }
+    // (🛞 A la velocidad de la carreta asustada —`vel.rapidaDe`—: Santi, "ponele una velocidad acorde a la carreta".)
+    const av = Ly.crimen(x, y, { testigo: true, aPie: true, vel: carretas.rapidaDe(c.tipo) * galope, debe });
+    if (!av) { cobrarYa(debe); return false; }
+    if (Ly.pendiente(av.id)) { const L0 = llevan[c.id] || (llevan[c.id] = []); if (!L0.includes(av.id)) L0.push(av.id); }
+    return true;
+  }
+  /** El cartel de las cuentas: con la recompensa esperando, lo que va a subir si llega la noticia. */
+  const cuentasTexto = (o, espera) => (espera ? TC.ley.siLlega(o) : T.cuentas(o));
+  /** Cada cuadro: los que llevan la noticia, ¿se fueron lejos, o ya no queda ninguno vivo? */
+  function llevarNoticias() {
+    const Ly = ley();
+    if (!Ly) return;
+    const J = james();
+    for (const id in llevan) {
+      const c = buscar(id), ids = llevan[id].filter((k) => Ly.pendiente(k));
+      if (!ids.length) { delete llevan[id]; continue; }
+      if (c && !testigoPropio(c)) { for (const k of ids) Ly.callado(k); delete llevan[id]; decir(TC.ley.nadieAvisa, 3.5); continue; }
+      if (asalto && asalto.id === id) continue;
+      if (c && J && Math.hypot(c.x - J.x, (c.y - J.y) / PROF) <= Ly.testigo().seVa * M) continue;
+      for (const k of ids) Ly.partio(k, c ? c.x : null, c ? c.y : null);
+      delete llevan[id];
+    }
+  }
   const lejos = (c, yo) => Math.hypot(c.x - yo.x, (c.y - yo.y) / PROF) / M;
 
   const hoy = () => (g().tiempo ? g().tiempo.dia : 0);
@@ -214,6 +269,7 @@ export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audi
     escopeteros.actualizar(dt, { apuntando, mira, empuna, parada });
     escolta.actualizar(dt, { apuntando, mira, empuna, parada });
     subirse(dt);
+    llevarNoticias();
     if (asalto) {
       const c = buscar(asalto.id);
       if (!c) { terminar(); return; }
@@ -502,8 +558,9 @@ export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audi
       if (c) { escopeteros.alertar(c); escolta.alertar(c.id); }
       // (Testigos: siempre —el cochero, los otros pasajeros—.)
       G.honor = (G.honor || 0) + K.matar.honor;
-      G.bounty = (G.bounty || 0) + K.matar.recompensa; subirFama(G, K.matar.fama, { conRecompensa: false });
-      decir(T.matastePasajero + ' ' + T.cuentas({ recompensa: K.matar.recompensa, fama: K.matar.fama, honor: K.matar.honor, testigo: true }), 4.5);
+      // (💰 Con la recompensa esperando a que llegue la noticia: ver `cuenta`.)
+      const espera = cuenta(c, p.x, p.y, true, { recompensa: K.matar.recompensa, fama: K.matar.fama });
+      decir(T.matastePasajero + ' ' + cuentasTexto({ recompensa: K.matar.recompensa, fama: K.matar.fama, honor: K.matar.honor, testigo: true }, espera), 4.5);
       return 'conductor';
     }
     if (mejor && mejor.pasajero) {
@@ -604,8 +661,9 @@ export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audi
     const E = estadoDe(id), c = buscar(id);
     const testigo = !E.muerto || escopeteros.vivo(c) || escolta.vivos(c) || !!(asalto && asalto.id === id && asalto.testigos);
     const K = C.guardias.cuentas, G = g();
-    if (testigo) { G.bounty = (G.bounty || 0) + K.recompensa; subirFama(G, K.fama, { conRecompensa: false }); }
-    decir(texto(testigo ? K : {}), 3.5);
+    // (⚖️ Un guardia muerto es un crimen: con testigo o lo encuentran mañana. 💰 Ver `cuenta`.)
+    const espera = c ? cuenta(c, c.x, c.y, testigo, { recompensa: K.recompensa, fama: K.fama }) : (testigo && cobrarYa({ recompensa: K.recompensa, fama: K.fama }), false);
+    decir(texto(testigo ? K : {}) + (espera ? TC.ley.siLlegaCola : ''), 3.5);
   }
 
   /**
@@ -668,8 +726,8 @@ export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audi
     const testigo = escopeteros.vivo(c) || escolta.vivos(c) || (c.tipo === 'diligencia' && dePasajeros(c, botinDe(c)).n > 0) ||
       carretas.activas.some((o) => o.id !== c.id && !(estados()[o.id] || {}).muerto && Math.hypot(o.x - c.x, (o.y - c.y) / PROF) < K.testigoA * M);
     G.honor = (G.honor || 0) + K.matar.honor;
-    if (testigo) { G.bounty = (G.bounty || 0) + K.matar.recompensa; subirFama(G, K.matar.fama, { conRecompensa: false }); }
-    decir(T.mataste + ' ' + T.cuentas({ recompensa: testigo ? K.matar.recompensa : 0, fama: testigo ? K.matar.fama : 0, honor: K.matar.honor, testigo }), 4.5);
+    const espera = cuenta(c, c.x, c.y, testigo, { recompensa: K.matar.recompensa, fama: K.matar.fama });
+    decir(T.mataste + ' ' + cuentasTexto({ recompensa: testigo ? K.matar.recompensa : 0, fama: testigo ? K.matar.fama : 0, honor: K.matar.honor, testigo }, espera), 4.5);
   }
 
   /** 🚶 Un paso de los que vuelven a subir (ver `volviendo`). Cuando están todos arriba, la carreta sigue, asustada. */
@@ -718,9 +776,12 @@ export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audi
     if (a.mato) { honor += K.matar.honor; if (a.testigos || escopetero || pasajeros) { recompensa += K.matar.recompensa; fama += K.matar.fama; } }
     if (a.civiles) { honor += K.matar.honor * a.civiles; if (testigo) { recompensa += K.matar.recompensa * a.civiles; fama += K.matar.fama * a.civiles; } }
     const G = g();
-    G.bounty = (G.bounty || 0) + recompensa;
-    if (fama > 0) subirFama(G, fama, { conRecompensa: false });
     G.honor = (G.honor || 0) + honor;
+    // (⚖️ Robo o muertos: los alguaciles. Con alguien vivo que te vio, cuando llega al pueblo; si no, mañana. 💰 La
+    // recompensa y la fama, cuando llega la noticia —ver `cuenta`—.)
+    let espera = false;
+    if (c && (robo || a.mato || a.civiles)) espera = cuenta(c, c.x, c.y, (robo || a.civiles) ? testigo : !!(a.testigos || escopetero || pasajeros), { recompensa, fama });
+    else cobrarYa({ recompensa, fama });
     // (🚶 Vuelven caminando: él a su asiento, ellos a la puerta; la carreta sigue —asustada— cuando están todos arriba.)
     const quedan = (a.pasajeros || []).filter((p) => !p.muerto);
     // (🧨 Volada, no hay a dónde volver: los que quedaron vivos se quedan a pie.)
@@ -731,7 +792,7 @@ export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audi
       volviendo[a.id] = { lado, cond: vivo && a.bajado ? { x: a.bajado.x, y: a.bajado.y, fase: 0, mira: 0 } : null,
         pasajeros: quedan.map((p) => ({ i: p.i, x: p.x, y: p.y, ent: p.ent, fase: 0, mira: 0 })), vivo };
     } else if (vivo) { carretas.asustar(a.id); if (a.fase === 'frenada') decir(T.siguio, 2.5); }
-    if (robo || a.mato || a.civiles) decir(T.cuentas({ recompensa, fama, honor, testigo: robo || a.civiles ? testigo : a.testigos || escopetero || pasajeros }), 4.5);
+    if (robo || a.mato || a.civiles) decir(cuentasTexto({ recompensa, fama, honor, testigo: robo || a.civiles ? testigo : a.testigos || escopetero || pasajeros }, espera), 4.5);
   }
 
   /**
@@ -884,8 +945,8 @@ export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audi
       if (n) {
         const testigo = escopeteros.vivo(c) || escolta.vivos(c);
         G.honor = (G.honor || 0) + K.matar.honor * n;
-        if (testigo) { G.bounty = (G.bounty || 0) + K.matar.recompensa * n; subirFama(G, K.matar.fama * n, { conRecompensa: false }); }
-        decir(T.pasajerosAdentro(n, T.cuentas({ recompensa: testigo ? K.matar.recompensa * n : 0, fama: testigo ? K.matar.fama * n : 0, honor: K.matar.honor * n, testigo })), 4.5);
+        const espera = cuenta(c, c.x, c.y, testigo, { recompensa: K.matar.recompensa * n, fama: K.matar.fama * n });
+        decir(T.pasajerosAdentro(n, cuentasTexto({ recompensa: testigo ? K.matar.recompensa * n : 0, fama: testigo ? K.matar.fama * n : 0, honor: K.matar.honor * n, testigo }, espera)), 4.5);
       }
     }
     escopeteros.alertar(c); escolta.alertar(c.id);

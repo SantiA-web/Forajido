@@ -21129,6 +21129,36 @@ las caras del grupo nuevo de cazadores.
 
 ---
 
+## ✅ 2026-11-30 al 2026-12-01: LA LEY DEL CAMPO (alguaciles, soldados, huellas y testigos)
+
+*(Santi: "siempre hay ley, pero no siempre me buscan a mí")*. Todo en `src/world/ley.js`, los números en `CAMPO.ley`.
+
+- ✅ **Alguaciles por el crimen**: cada pueblo tiene su área; un crimen con testigo los manda al lugar, a galope. Sin
+  testigo, lo encuentran a la mañana. Con "fue el Cuervo", más hombres según la fama. Uniforme rojo de los guardias.
+- ✅ **Te ven, el alto, rendirte o pelear** ([H] para rendirte). Si matan a la patrulla entera, ese pueblo queda 3
+  días sin alguaciles.
+- ✅ **Persecución y huellas**: si te pierden de vista van a donde te vieron y siguen tus huellas (se dibujan, duran
+  2 días, se cortan en el agua y la piedra; a pie, pisadas de bota que duran la mitad).
+- ✅ **Los soldados van por ti, según la fama**: 1 patrulla de 3 (75), 2 de 4 (150), 3 de 4 (250). De azul, desde
+  Fuerte Bravo; dos con chaleco (se ve como en el blindado). Oyen tiros a 150 m y dinamita a 300 m.
+- ✅ **El testigo va de verdad**: en los campamentos uno sale hacia el pueblo (todos a caballo salvo los colonos); en
+  las carretas, los que quedan vivos se llevan la noticia a la velocidad de la carreta. La recompensa y la fama suben
+  cuando la noticia llega; si los callas a todos, no suben.
+- ✅ **De noche acampan** con fogón: se les puede tirar dormidos (el daño, según dónde tiene la cabeza) y la
+  dinamita los alcanza; un tiro a menos de 60 m los despierta.
+- ✅ **Sus caballos chocan contigo y te esquivan** *(Santi: "lo que choca vale igual para todos")*.
+- ✅ **100 de vida siempre**, con el daño por zonas del tren, a caballo y dormidos.
+- ✅ **Patrullas de verdad distintas** *(Santi: "que de verdad sean patrullas diferentes y no una sola")*: los
+  soldados salen del fuerte con 2 minutos entre una y otra y cada patrulla recorre su zona; la mitad de las veces van
+  a un lugar del campo (aguadas, campamentos, la mina…) *(Santi: "pocas veces paso por caminos")*. **Rastrea y
+  corta** (eligió Santi): la primera sigue tus huellas; la segunda va 250 m adelante a cortarte el paso, se vuelve a
+  adelantar una vez si te fuiste, y pelea si te ve.
+- ✅ **Cole**: fama 300 o recompensa $1.000 (antes $900).
+- ✅ **El clic cortito dispara** (campo, huida y tren).
+- Descartado: alargar las armas largas en el campo.
+- Sin probar jugando: el jinete de revólver en todas las vistas, esperar con [N] con la ley afuera, los soldados
+  con el mouse, una partida larga.
+
 ## Pendientes del concepto original (sin fase asignada todavía)
 
 Campamento, historia principal, fama, compañeros y sus relaciones, caballos,

@@ -57,6 +57,7 @@ import { crearFauna } from '../world/fauna.js';
 import { crearCarretas } from '../world/carretas.js';
 import { crearAsaltoCarreta } from '../world/asaltoCarreta.js';
 import { crearAcampados } from '../world/acampados.js';
+import { crearLey } from '../world/ley.js';
 import { columnaDe, columnaMontado } from '../world/cuerpos.js';
 import { PLANO } from '../data/plano.js';
 import { HUIDA } from '../data/huida.js';
@@ -229,6 +230,8 @@ export function createCampoScene(services) {
     const f = relieve.formaEn(yo.x, yo.y);
     if (f) { yo.sobre = f; yo.alto = f.alto; }
     tiempoParte = 0;
+    // (🚶 Mientras no estabas, el testigo que iba a avisar siguió caminando: ya no está.)
+    if (CAMPO.ley.activa) ley.alVolver();
     espera = null;
     viaje = null;
     carteles = [];
@@ -253,7 +256,7 @@ export function createCampoScene(services) {
     // Para mirar y probar desde la consola: FORAJIDO.services.campo
     services.campo = {
       get yo() { return yo; }, get animales() { return fauna.activos; }, get estado() { return estado; }, fauna, get carneo() { return carneo; },
-      LUGARES, huellas, ANCHO, ALTO, ESCALA, deX, deY, red, relieve, M, senales, carretas, asalto, acampados,
+      LUGARES, huellas, ANCHO, ALTO, ESCALA, deX, deY, red, relieve, M, senales, carretas, asalto, acampados, ley,
       ir(id) { const l = lugar(id); if (l) { yo.x = l.x + 40; yo.y = l.y + 40; } },
       get cerca() { return queHayCerca(); }, get lupa() { return lupa(); }, get caballo() { return caballo; }, bajarOSubir: () => bajarOSubir(), obstaculosCerca, bajaDelante: (...a) => bajaDelante(...a), dinamita, restosRotos, explotar: (x, y) => explotar(x, y), piedraEnElTiro: (...a) => piedraEnElTiro(...a), get tiros() { return tiros; }, mouse: () => mouseEnElMundo(),
       usar() { const c = queHayCerca(); if (c) usar(c); return c && c.tipo; },
@@ -277,7 +280,7 @@ export function createCampoScene(services) {
 
   /** 📡 Las señales de lejos: el humo, los remolinos y los buitres (world/senales.js, CAMPO.senales). */
   const senales = crearSenales({ LUGARES, deX, deY, verdor: verdorDelSuelo, animales: () => fauna.paraBuitres(), PROF, S: CAMPO.senales,
-    extra: () => (CAMPO.acampados.activa ? acampados.fogatas() : []) });
+    extra: () => [...(CAMPO.acampados.activa ? acampados.fogatas() : []), ...(CAMPO.ley.activa ? ley.fogatas() : [])] });
 
   /** 🦌 Los animales (world/fauna.js, CAMPO.caza). Las velocidades, en galopes del Criollo. */
   const fauna = crearFauna({ relieve, deX, deY, PROF, C: CAMPO.caza, galope: HORSES.criollo.sprintSpeed, ANCHO, ALTO, partida: () => guardado() });
@@ -293,9 +296,43 @@ export function createCampoScene(services) {
     rocas: (x0, y0, x1, y1) => obstaculosCerca(x0, y0, x1, y1).filter((ob) => ob.tipo === 'roca' && !ob.golpeado),
     // (Adónde escapa campo traviesa una diligencia: los pueblos.)
     pueblos: () => pueblos,
+    // (⚖️ Cada crimen, a los alguaciles de su área: world/ley.js.)
+    crimen: (...a) => (CAMPO.ley.activa ? ley.crimen(...a) : null),
+    // (🛞 Los testigos de la carreta llevan la noticia —ver `denunciar` en world/asaltoCarreta.js—.)
+    ley: () => (CAMPO.ley.activa ? ley : null),
     // (Dónde puede estar el caballo de un guardia: sin piedra, mata ni carreta, y en el llano —no sube a las mesetas—.
     // 🔁 `aPie`: los escopeteros a pie se meten en las matas, como James —Santi: lo mismo para todos—.)
     libre: (x, y, aPie = false) => { if (chocaCon(x, y, aPie)) return false; const p = relieve.moverse(null, x, y, (a, b) => red.cerca(a, b, 70)); return p.ok && !p.sobre; } });
+
+  /**
+   * ⚖️ La ley (world/ley.js, CAMPO.ley): los alguaciles de cada pueblo. Buscan el camino como tu caballo cuando le
+   * silbas, y pasan por donde pasa un caballo.
+   */
+  const ley = crearLey({ L: CAMPO.ley, M: carretas.POR_METRO, PROF, galope: HORSES.criollo.sprintSpeed, S: CAMPO.segundosPorParte,
+    pueblos: () => pueblos, partida: () => guardado(), g: () => gameState, yo: () => yo,
+    buscar: (desde, meta) => caminoDelCaballo(desde, meta),
+    puede: (sobre, x, y) => { if (x < 0 || y < 0 || x > ANCHO || y > ALTO || chocaCon(x, y)) return null; const p = relieve.moverse(sobre, x, y, (a, b) => red.cerca(a, b, 70)); return p.ok ? p : null; },
+    libre: (x, y) => x > 0 && y > 0 && x < ANCHO && y < ALTO && libreParaLlegar(x, y),
+    // (Etapa 3: te ven, te dan el alto y pelean, con las balas de los escopeteros.)
+    Gd: CAMPO.carretas.guardias, james: () => dondeEstaJames(), decir: (t, v) => decir(t, v), TC, audio, subirFama,
+    soltar: (...a) => asalto.escopeteros.soltar(...a), alcanceDe: (arma) => asalto.escopeteros.alcanceDe(arma), hoy: () => (gameState.tiempo || { dia: 0 }).dia,
+    // (👣 Etapa 5: en el agua y en la piedra —arriba de lo alto— no quedan huellas.)
+    corta: (x, y) => (relieve.sueloEn(x, y).agua ? 'agua' : yo.sobre ? 'piedra' : null),
+    // (🪖 Etapa 6: por los caminos de carretas recorren los soldados.)
+    caminos: () => relieve.caminos.map((c) => c.pts),
+    // (🏜️ Y también por el campo: los lugares que no son pueblos, los campamentos, los vados y las orillas del agua
+    // —donde bebe la caza— *(Santi: "como jugador pocas veces paso por caminos")*.)
+    lugaresDelCampo: () => [
+      ...LUGARES.filter((l) => l.id !== 'pueblo').map((l) => [l.x, l.y]),
+      ...(CAMPO.acampados.activa ? acampados.lugares().map((l) => [l.x, l.y]) : []),
+      ...relieve.rios.flatMap((r) => r.vados.map((v) => (Array.isArray(v) ? v : [v.x, v.y]))),
+      ...[...relieve.rios, ...relieve.arroyos].flatMap((r) => r.pts.filter((_, i) => i % 4 === 0).map((p) => (Array.isArray(p) ? p : [p.x, p.y]))),
+    // (🔁 Sólo los de adentro del mapa, a 40 m del borde: los ríos siguen más allá, y en la prueba iban a x = -97 m.)
+    ].filter(([x, y]) => x > 500 && y > 500 && x < ANCHO - 500 && y < ALTO - 500),
+    // (Los nombres del mapa están en mayúsculas: "PASO DEL ORO" → "Paso del Oro" para los mensajes.)
+    nombreDe: (id) => ((pueblos.find((p) => p.puebloId === id) || {}).nombre || id).toLowerCase()
+      .replace(/(^|\s)(\S)/g, (t, a, b) => a + b.toUpperCase()).replace(/ (De|Del|La|Las|Los|El|Y) /g, (t) => t.toLowerCase()),
+    comoVa: () => { const modo = comoVoy(); return { oculto: !!(yo.aPie && yo.arbusto), agachado: modo === 'agachado' || modo === 'agachadoQuieto', galope: !yo.aPie && !!yo.galope }; } });
 
   /** 🧨 La dinamita (world/dinamitaCampo.js, CAMPO.dinamita): el daño lo reparte `explotar`. */
   /** 🧨 Los pedazos de lo que rompe la dinamita (world/restosCampo.js). */
@@ -325,6 +362,9 @@ export function createCampoScene(services) {
     tapa: (J, x, y) => !!piedraEnElTiro(J.x, J.pecho, x, y, { alto: !J.aPie, sx: J.x, sy: J.pecho, largo: Math.hypot(x - J.x, y - J.pecho) }),
     // (🦌 Los cazadores: lo que vale cada cuero, y la caza de hoy cerca de ellos, que queda marcada en el mapa hasta mañana.)
     caza: CAMPO.caza,
+    crimen: (...a) => (CAMPO.ley.activa ? ley.crimen(...a) : null),
+    // (🚶 El testigo que va a pie al pueblo: world/ley.js.)
+    ley: () => (CAMPO.ley.activa ? ley : null),
     datoCaza: (x, y) => {
       const K = CAMPO.acampados.cazadores.dato, dia = gameState.tiempo ? gameState.tiempo.dia : 0;
       const lista = fauna.cazaCerca(x, y, K.radio * carretas.POR_METRO, dia, K.cuantos);
@@ -580,6 +620,7 @@ export function createCampoScene(services) {
     if (tuyo > 0) { yo.invuln = 0; herirJames(tuyo, null); }
     if (CAMPO.acampados.activa) { acampados.explosion(x, y, danio); acampados.oirTiro(x, y); }
     if (CAMPO.carretas.activa) { asalto.explosion(x, y, danio); asalto.oirTiro(x, y); }
+    if (CAMPO.ley.activa) { ley.explosion(x, y, danio); ley.oirTiro(x, y, { dinamita: true }); }
     if (CAMPO.caza.activa) {
       for (const a of fauna.activos) {
         if (a.muerto || a.vivo === false) continue;
@@ -621,6 +662,9 @@ export function createCampoScene(services) {
     return null;
   }
 
+  // (🐎 Lo que choca con James: lo de siempre y, además, los caballos de la ley —sólo con él: ellos esquivan con `libre`—.)
+  const chocaYo = (x, y, aPie = false) => chocaCon(x, y, aPie) || (CAMPO.ley.activa && ley.choca(x, y) ? { tipo: 'caballo' } : null);
+
   // ── Mover ──
   function update(dt) {
     medirVista();
@@ -640,6 +684,8 @@ export function createCampoScene(services) {
     if (input.wasPressed('KeyM')) { mapaAbierto = true; audio.play('cover'); return; }
 
     if (!carneo && input.wasPressed('KeyF')) bajarOSubir();
+    // (⚖️ En el alto de los alguaciles, [H] es rendirte, como en el tren: preso, como caído.)
+    if (CAMPO.ley.activa && ley.alto() && !yo.caido && input.wasPressed('KeyH')) { rendirseALaLey(); return; }
     if (!carneo && yo.aPie && !yo.caido && input.wasPressed('KeyH')) silbar();
     yo.invuln = Math.max(0, yo.invuln - dt);
     // 🩸 Caído: no te mueves; a los `caido` segundos, preso.
@@ -666,6 +712,7 @@ export function createCampoScene(services) {
     moverAnimales(dt);
     moverCarretas(dt);
     if (CAMPO.acampados.activa) acampados.actualizar(dt);
+    if (CAMPO.ley.activa) ley.actualizar(dt);
     apuntar(dt);
     disparar(dt);
     moverDinamita(dt);
@@ -1053,15 +1100,15 @@ export function createCampoScene(services) {
     if (!paso.ok) {
       yo.vel *= 0.2;
       decir(TC.noSePasa[paso.motivo] || TC.noSePasa.barranca, 1.6);
-    } else if (!yo.aPie && yo.vel > 20 && !paso.sobre && chocaCon(nx, ny)) {
+    } else if (!yo.aPie && yo.vel > 20 && !paso.sobre && chocaYo(nx, ny)) {
       yo.choque = 0.35;
       audio.play('hitWall');
-    } else if (!paso.sobre && chocaCon(nx, ny, yo.aPie) && !chocaCon(yo.x, yo.y, yo.aPie)) {
+    } else if (!paso.sobre && chocaYo(nx, ny, yo.aPie) && !chocaYo(yo.x, yo.y, yo.aPie)) {
       // 🔁 (2026-11-29, Santi: arreglar los choques. Antes, a pie te quedabas clavado aunque sólo rozaras la piedra, y a
       // caballo despacio la atravesabas: ahora, a pie o al paso, te deslizás por el borde: se busca, girando de a poco
       // para un lado y para el otro, el rumbo más parecido al que querés que esté libre, y se avanza por ahí, más lento
       // cuanto más giró. Si no hay por dónde, frenás. Si ya estás encimado —al bajarte del caballo—, salís.)
-      const puede = (x, y) => { if (chocaCon(x, y, yo.aPie)) return false; const p = relieve.moverse(yo.sobre, x, y, (a, b) => red.cerca(a, b, 70)); return p.ok && p.sobre === yo.sobre; };
+      const puede = (x, y) => { if (chocaYo(x, y, yo.aPie)) return false; const p = relieve.moverse(yo.sobre, x, y, (a, b) => red.cerca(a, b, 70)); return p.ok && p.sobre === yo.sobre; };
       const mx = nx - yo.x, my = (ny - yo.y) / PROF;
       let salio = false;
       for (const giro of [0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2, 1.45, -1.45]) {
@@ -1180,7 +1227,9 @@ export function createCampoScene(services) {
     yo.fuego = Math.max(0, yo.fuego - dt);
     // (Disparar corta la fila de la recarga: la bala que está entrando termina, las demás no.)
     if (input.mouse.pressed && yo.fila > 0) yo.fila = 0;
-    if (!input.mouse.down || yo.fuego > 0 || carneo || yo.recargando > 0) return;
+    // (🔁 También el recién apretado: con un clic cortito —apretar y soltar entre dos cuadros— `down` ya era false y el tiro se
+    // perdía. Santi: "arreglá el click cortito".)
+    if (!(input.mouse.down || input.mouse.pressed) || yo.fuego > 0 || carneo || yo.recargando > 0) return;
     // 🛡️ (Pegado a una cobertura, primero te asomas —clic derecho—, como en el tren.)
     if (yo.cubierto && yo.aPie && !input.mouse.right) { if (input.mouse.pressed) audio.play('cock'); return; }
     // 🧨 (Con la dinamita encendida en una mano, sólo un arma corta: el revólver. Santi: "si tenés revólver o arma corta
@@ -1193,6 +1242,7 @@ export function createCampoScene(services) {
     tiroReciente = 0.2;   // (🐎 las carretas que lo oyen se ponen al trote)
     if (CAMPO.carretas.activa) asalto.oirTiro(yo.x, yo.y);
     if (CAMPO.acampados.activa) acampados.oirTiro(yo.x, yo.y);   // (⛺ los acampados se paran a mirar, o escapan)
+    if (CAMPO.ley.activa) ley.oirTiro(yo.x, yo.y);   // (⚖️ en el alto, tirar es pelear)
     // (El tiro sale en el momento: el brazo se levanta de golpe y queda arriba un rato.)
     yo.empuna = 1; yo.trasTiro = CAMPO.apuntar.queda; yo.fogonazo = 0.08;
     audio.play(arma.perdigones ? 'escopetazo' : arma.id === 'winchester' ? 'rifleGuardia' : 'playerShot');
@@ -1242,6 +1292,8 @@ export function createCampoScene(services) {
       // ⛺ (La gente de un campamento de paso.)
       const enGente = CAMPO.acampados.activa && acampados.bala(x0, y0, hx, hy, golpeDe(b));
       if (enGente) { b.fin = true; audio.play(enGente === 'tapa' ? 'hitWall' : 'hitFlesh'); continue; }
+      // ⚖️ (Los alguaciles.)
+      if (CAMPO.ley.activa && ley.bala(x0, y0, hx, hy, golpeDe(b))) { b.fin = true; audio.play('hitFlesh'); continue; }
       const golpe = fauna.impacto(x0, y0, hx, hy, b.meta);
       if (!golpe) { if (pi) { b.fin = true; audio.play('hitWall'); if (CAMPO.acampados.activa) acampados.caeBala(pi.x, pi.y); } continue; }
       b.fin = true;
@@ -1375,6 +1427,7 @@ export function createCampoScene(services) {
 
     pintarFijo(r.ctx, cam, vista.w, vista.h, noche);
     dibujarHuellas(r, noche);
+    if (CAMPO.ley.activa) ley.dibujarHuellas(r);   // (👣 las tuyas: world/ley.js)
     if (conSenales) senales.dibujarSuelo(r.ctx, cam, vista, dia, celdaAire / 2);
     polvo.dibujar(r, 0, noche);
 
@@ -1395,6 +1448,14 @@ export function createCampoScene(services) {
         for (const pieza of piezasDe(l, noche)) cosas.push({ y: pieza.y, draw: () => pieza.draw(r) });
       }
       cosas.push(...acampados.cosas(r, noche, enVista));
+    }
+    // ⚖️ Los alguaciles: andando de día; de noche, su campamento con fogón.
+    if (CAMPO.ley.activa) {
+      for (const l of ley.lugares()) {
+        if (!enVista(l.x, l.y, 300)) continue;
+        for (const pieza of piezasDe(l, noche)) cosas.push({ y: pieza.y, draw: () => pieza.draw(r) });
+      }
+      cosas.push(...ley.cosas(r, noche, enVista));
     }
     // (La cámara sin pegar a la grilla: los que se mueven se cuentan desde ella, para no dar saltitos a tu lado.)
     const camCruda = { x: yo.x - vista.w / 2, y: yo.y - yo.alto - vista.h / 2 };
@@ -1721,6 +1782,19 @@ export function createCampoScene(services) {
     caballo.va = null; caballo.camino = null; caballo.vel = 0;
     caballo.busca = caminoDelCaballo(caballo, meta);
   }
+  /**
+   * 🙌 Te rendiste a los alguaciles ([H] en el alto): preso, como caído *(Santi: "Rendirte: vas preso, como en el
+   * tren")*. Te sacan lo que llevas y sales del campo como el que cae (`yo.caido`, para que `exit` no te guarde ahí).
+   */
+  function rendirseALaLey() {
+    ley.rendirse();
+    const carga = estado.carga;
+    carga.carne = []; carga.cueros = {}; carga.cuernos = 0; carga.comida = 0; carga.bultos = [];
+    asalto.terminar();
+    gameState.stats.captures += 1;
+    yo.caido = { t: 0, ido: true };
+    scenes.goTo('prision');
+  }
   /** 🐎 Sigue buscando el camino (`porCuadro` milisegundos en cada cuadro); cuando lo tiene, sale. */
   function buscarCamino() {
     const c = caballo, r = c.busca.paso(CAMPO.silbido.porCuadro);
@@ -1757,7 +1831,9 @@ export function createCampoScene(services) {
     const paso = (ms) => {
       const hasta = performance.now() + ms;
       for (let k = 0; ; k++) {
-        if ((k & 31) === 31 && performance.now() > hasta) return undefined;
+        // (🔁 2026-11-30: mira el reloj cada 4 casillas, no cada 32: cada una prueba ocho vecinas contra el relieve, y con
+        // 32 la búsqueda de los alguaciles se pasaba a 10 ms en un cuadro aunque tuviera 4.)
+        if ((k & 3) === 3 && performance.now() > hasta) return undefined;
         if (!monton.length || n++ >= K.busca) return armar(null);
         const a = sacar();
         if (vistos.get(llave(a.ix, a.iy, a.s)) < a.g) continue;
@@ -1987,6 +2063,14 @@ export function createCampoScene(services) {
     r.rect(9, h - 17, Math.round(58 * estado.aguante), 3, yo.reventado ? '#b04030' : '#d8b060');
     // (🔁 2026-11-30: con [SHIFT] y [H] la ayuda a pie no entraba en un renglón y se pisaba con lo de la izquierda: larga,
     // va en dos, cortada por el medio entre una tecla y otra.)
+    // 🙌 (El alto de los alguaciles: "[H] RENDIRTE" y lo que queda de la ventana, en el medio, debajo de ti.)
+    const altoLey = CAMPO.ley.activa ? ley.alto() : null;
+    if (altoLey) {
+      r.text(TC.ley.alto, w / 2, h / 2 + 34, '#e8604a', 'center', { tam: 9 });
+      r.text(TC.ley.rendirse, w / 2, h / 2 + 46, '#e8d8b0', 'center', { tam: 7 });
+      r.rect(w / 2 - 30, h / 2 + 50, 60, 3, '#1a1512');
+      r.rect(w / 2 - 30, h / 2 + 50, Math.round(60 * Math.max(0, altoLey.t / altoLey.total)), 3, '#e8604a');
+    }
     const ayuda = yo.aPie ? (yo.cubierto ? TC.ayudaCubierto : TC.ayudaAPie) : TC.ayuda;
     if (ayuda.length > 90) {
       const partes = ayuda.split(' · '), mitad = Math.ceil(partes.length / 2);

@@ -580,12 +580,13 @@ function dibujarCabezada(r, montura, hasta) {
  * 🆕 LA SILLA QUEDA EN EL LOMO aunque no haya jinete *(Santi: "que al saltar al tren la montura siga en el
  * lomo del caballo")*. Devuelve false si esa dirección todavía no tiene silla nueva.
  */
-export function dibujarSilla(r, montura) {
+// (🪖 `manta`: otros colores para la manta —la azul de los soldados—; sólo en el caballo chico.)
+export function dibujarSilla(r, montura, manta = null) {
   if (!estiloNuevo.activo || !r.ctx || r.plano || !montura.origen || !hayJineteNuevo(montura)) return false;
   const P = CONFIG.estilo.punto / 4;
   const { x, y } = montura.origen, luz = montura.noche ? -1 : 0;
   const J = JINETE_EN[montura.nombre];
-  if (montura.chico) jineteChico(r, { x, y, luz, persona: false, vista: J.vista });
+  if (montura.chico) jineteChico(r, { x, y, luz, persona: false, vista: J.vista, manta });
   else sillaNueva(r, { x: x + J.col * P, y: y + J.fila * P, luz, vista: J.vista });
   dibujarCabezada(r, montura);
   return true;
@@ -630,7 +631,9 @@ function jineteDeCostado(r, montura, ropa) {
   const luz = montura.noche ? -1 : 0;
   // 🆕 El jinete de la ley: un guardia, con su aspecto sorteado y guardado en él (`ropa.ent`).
   // 🎭 Y el de la banda (la huida): con su aspecto (`ropa.aspecto`), vestido como en el campamento.
-  const gente = ropa.detalles === 'ley' ? { aspecto: aspectoDe(ropa.ent || montura, 'guardia'), tipo: 'guardia', ...apuntaDe(ropa, vista) }
+  // (⚖️ `armaLey`: 'colt' para el alguacil de revólver —el Colt del guardia de a pie del tren—; si no, el Winchester.)
+  // (🪖 `tipoLey`: 'blindado' para los soldados de chaleco.)
+  const gente = ropa.detalles === 'ley' ? { aspecto: aspectoDe(ropa.ent || montura, ropa.tipoLey || 'guardia'), tipo: ropa.tipoLey || 'guardia', arma: ropa.armaLey || 'winchester', ...apuntaDe(ropa, vista) }
     : ropa.detalles === 'banda' ? { aspecto: ropa.aspecto, tipo: 'pasajero', ...apuntaDe(ropa, vista) } : null;
   if (montura.chico) {
     const persona = jineteChico(r, { x: ox, y: oy, luz, destello: ropa.destello, vista, gente, apunta: ropa.apuntaChico ?? null, lazo: !!ropa.lazo, revolea: !!ropa.revolea, lanza: !!ropa.lanza, tiraSoga: !!ropa.tiraSoga, armaLarga: ropa.armaLarga ?? null });

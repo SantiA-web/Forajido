@@ -448,7 +448,9 @@ export function crearCarretas({ relieve, PROF, C, galope, segundosPorParte, part
     // (`motivo`: por qué escapa —'amenaza' si la amenazaste o le pegaste; null si sólo le tapabas el camino—: al llegar,
     // denuncia sólo si hubo amenaza. `ruta`: por dónde, rodeando mesetas.)
     sueltas()[c.id] = { x: c.x, y: c.y, rumbo: Math.atan2(c.dy, c.dx), s: c.s, destino: { x: p.x, y: p.y, nombre: p.nombre }, giro: -lado, trabada: 0,
-      tipo: c.tipo, motivo, luz: ahoraLuz, ruta: ruta(c.x, c.y, p.x, p.y, c.id), paso: 0 };
+      tipo: c.tipo, motivo, luz: ahoraLuz, ruta: ruta(c.x, c.y, p.x, p.y, c.id), paso: 0,
+      // (⚖️ De dónde escapó: ahí mandan a los alguaciles cuando llega al pueblo y denuncia.)
+      desde: { x: c.x, y: c.y } };
   }
 
   /** Que una suelta pase a tener motivo para denunciarte (la amenazaste mientras escapaba). */

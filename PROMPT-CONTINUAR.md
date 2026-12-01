@@ -7,6 +7,62 @@ así que confiá en ellos más que en cualquier cosa que yo te diga de memoria.
 `NOTAS-DISENO.md` es grande (11.000 líneas): usá Grep para ir a la sección que
 necesites en vez de leerlo entero cada vez.
 
+## LO ÚLTIMO (2026-11-30 al 2026-12-01, SUBIDO): LA LEY DEL CAMPO (world/ley.js, CAMPO.ley)
+
+Plan aprobado en la memoria `ley-del-campo` y en la cabecera de `src/world/ley.js`. Etapas: 1) áreas y alguaciles ✅,
+2) crímenes ✅, 3) te ven, alto, rendirse o pelear, lo que cuesta, te vigilan, patrulla muerta → 3 días ✅, 4) la
+persecución y perderlos y 5) las pistas (huellas de 2 días que se cortan en agua y piedra) ✅ (juntas, ver la cabecera
+de ley.js; las huellas se dibujan, Santi: "que se dibujen"), 6) los soldados ✅ (de azul, desde Fuerte Bravo según
+la fama, recorren los caminos, oyen tiros y dinamita, chaleco, el doble al matarlos; `CAMPO.ley.soldados`). Subido el
+2026-12-01. Lo que sigue: los cazarrecompensas (Santi: "ahora pasemos a los cazarrecompensas").
+🚶 **El testigo va de verdad** (Santi eligió la 1): en los campamentos, uno de los que quedaron sale a pie (1,5 m/s)
+hacia el pueblo del área; se lo ve irse y se le puede tirar. Todos menos los colonos ensillan (6 s) y van al
+galope (Santi: "Todos van a caballo salvo los colonos"; el jinete es el de la banda, con su ropa). Perdido de vista (70 m), el aviso llega cuando él
+llegaría. Si lo matas y no queda nadie: "Ya no queda nadie que vaya a avisar" (lo encuentran a la mañana). Si sales
+del campo y vuelves, ya se fue. (`avisar` en world/acampados.js; `partio`, `callado`, `alVolver` en world/ley.js.)
+✅ **Lo pendiente que pidió Santi ("dale con la 1 y la 2", 2026-12-01)**: en los campamentos, la recompensa y la fama
+suben recién cuando la noticia llega al pueblo ("La noticia llegó a…"); si callas al testigo, no suben (`debe` y
+`cobrar` en ley.js). A los de la ley que duermen se les puede tirar y la dinamita los alcanza: se despiertan todos
+("¡Arriba! ¡Nos atacan!"), van a sus caballos y tardan 2 s en tirar. Los caballos de la ley chocan con James (los que
+andan y los atados del campamento; `ley.choca`). A pie dejas pisadas de bota, más chicas, que duran la mitad (1 día:
+`huellas.aPie`). El chaleco se ve como en el blindado del tren (el chico, con el pecho de acero). Descartado: alargar
+las armas largas en el campo.
+✅ Después (Santi: "hagamos estas cosas que son importantes"): los jinetes de la ley esquivan a James (el primero lo
+rodea con margen —`choca.aparta`—, los de atrás se abren); un tiro a menos de 60 m del campamento (la dinamita, 150)
+los despierta y pelean (`fogon.oyen`); al acostado, la parte del cuerpo es la de a lo largo —cabeza, torso,
+piernas— según su dibujo (`fogon.cama`, `danioEnCama`).
+
+⏭️ **Pendiente de la ley (anotado por pedido de Santi, 2026-11-30)**:
+- Hecho también (Santi: "arreglá lo que falta", 2026-12-01): en las carretas, los que quedan vivos (conductor,
+  pasajeros, guardias) se llevan la noticia: a más de 70 m de ti (`aviso.seVa`) parte el aviso, y la recompensa y la
+  fama suben cuando llega; si los matas a todos antes, nadie avisa (`cuenta` y `llevarNoticias` en
+  world/asaltoCarreta.js). Si sólo te vio alguien de otra carreta, como antes. Los soldados van también a los
+  crímenes sin testigo. Nada de lo anotado queda sin hacer.
+  (Hechos en la etapa 6: la dinamita ya les hace daño a los de la ley que andan; Fuerte Bravo ya va de azul.)
+- Probado con el mouse de verdad (2026-12-01): a la cabeza de uno que dormía (murió de un tiro, los otros
+  despertaron) y a los jinetes en la pelea (47 de daño, y otro muerto de un tiro, con el cartel). A galope cuesta
+  acertarles, como debe ser. El aviso de la carreta va a su velocidad asustada (`vel` del aviso: la de carga, 3,4 m/s).
+- Hecho (Santi: "arreglá el click cortito" y "que de verdad sean patrullas diferentes y no una sola", 2026-12-01):
+  el clic cortito dispara (campo, huida y tren: `mouse.down || mouse.pressed`). Alguaciles y soldados tienen 100 de
+  vida y el daño por zonas del tren, a caballo y dormidos. Las patrullas de soldados salen del fuerte con 2 minutos
+  entre una y otra (`soldados.escalona`) y cada una recorre su zona de caminos (`zonasDeSoldados`: zonas lejos entre
+  sí; por ángulo no servía porque Fuerte Bravo está en la punta este). RASTREA Y CORTA (eligió Santi): si otra
+  patrulla ya está con el crimen o con tus huellas, la que llega después va 250 m más allá de tus últimas huellas
+  (`cortarOIr`, `puntoDeCorte`, `CAMPO.ley.corta`), da vueltas ahí y si te ve pelea. Probado desde la consola: los
+  alguaciles por tus huellas y los soldados por delante, separados; la que corta entra en pelea a 30 m. Si llegan al
+  punto de corte y te fuiste lejos con las huellas frescas, se adelantan otra vez (`corta.veces`: 1) *(Santi: "dale,
+  que vuelvan a adelantarse")*. Probado huyendo al trote en línea recta: se adelantaron a los 180 s; lo más cerca
+  que pasaron fue 149 m (te cruzan de frente y después quedan detrás, persiguiéndote 4 m/s más rápido).
+- Hecho (Santi: "como jugador pocas veces paso por caminos, entonces nunca me verían", 2026-12-01): los soldados
+  que recorren van la mitad de las veces (`recorre.campo`: 0.5) a un lugar del campo de su zona en vez de a un
+  camino: la mina, el puesto, la granja, los tanques, los campamentos, los vados y las orillas de ríos y arroyos
+  (`lugaresDelCampo` en campoScene.js, sólo los de adentro del mapa). Los alguaciles y los que van por un crimen ya
+  andaban campo traviesa. Probado 1 hora de juego con 3 patrullas: 33 destinos, ninguno fuera del mapa, cada una en
+  su zona (sudoeste, este, norte).
+- No probado: el jinete con revólver sólo se miró de costado, falta mirarlo en todas las vistas; esperar con
+  [N] con los alguaciles afuera. De la etapa 6: los soldados en un tiroteo de verdad con el mouse (sí los alguaciles); una partida larga
+  con ellos recorriendo (sólo se probó desde la consola: salir, el aviso, oír, el alto, rendirse, morir y volver).
+
 ## LO ÚLTIMO (2026-11-29 al 2026-11-30): BANDIDOS, SIGILO, [SHIFT] Y EL SILBIDO
 
 Detalle en NOTAS-DISENO (2026-11-29 al 2026-11-30):

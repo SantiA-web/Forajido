@@ -26,12 +26,14 @@ export const HISTORIA = {
    *  - `guardia`, `civil`: cada uno muerto (fama mala, pero fama).
    *  - `recompensa`: lo que sube la recompensa por cada punto de fama (la mitad).
    *  - `cole`: Cole viene cuando la fama llega a `fama` o la recompensa a `recompensa` *(Santi eligió 300 o $900)*.
+   *    🔁 2026-11-30: la recompensa sube a $1.000 *(Santi: "a Cole dejalo dónde estaba, a 300 de fama y subilo a 1000 de
+   *    recompensa")*; la fama queda en 300.
    */
   fama: {
     golpeBien: 10, golpeGrande: 10, grandeDesde: 300, diario: 30,
     guardia: 3, civil: 5,
     recompensa: 0.5,
-    cole: { fama: 300, recompensa: 900 },
+    cole: { fama: 300, recompensa: 1000 },
   },
   /**
    * ✉️ LAS CARTAS DE J.Mc. POR LA FAMA (HISTORIA-DESIERTO.md, "Cuando la fama sube, y cuando no") *(Santi: "si

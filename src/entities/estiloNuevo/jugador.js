@@ -3790,8 +3790,9 @@ const chicos = new Map();
 /**
  * 🆕 `colores`: los de otra persona (un jinete de la ley), encima de los del jugador; `rifle`: con la funda.
  */
-export function lienzoJineteChico({ persona = true, silla = true, vista = 'lado', colores = null, rifle = false, apunta = null, lazo = false, revolea = false, lanza = false, tiraSoga = false, armaLarga = null }, luz = 0, destello = false) {
-  const clave = [persona, silla, luz, destello, vista, colores ? JSON.stringify(colores) : '', rifle, apunta, lazo, revolea, lanza, tiraSoga, armaLarga].join('|');
+// (🪖 `manta`: otros colores para la manta de la silla —N Z X—: la de los soldados, azul.)
+export function lienzoJineteChico({ persona = true, silla = true, vista = 'lado', colores = null, rifle = false, apunta = null, lazo = false, revolea = false, lanza = false, tiraSoga = false, armaLarga = null, manta = null }, luz = 0, destello = false) {
+  const clave = [persona, silla, luz, destello, vista, colores ? JSON.stringify(colores) : '', rifle, apunta, lazo, revolea, lanza, tiraSoga, armaLarga, manta ? JSON.stringify(manta) : ''].join('|');
   if (chicos.has(clave)) return chicos.get(clave);
   const { ancho, alto, arriba } = CHICO;
   const idx = new Int16Array(ancho * alto).fill(-1), esPersona = new Uint8Array(ancho * alto);
@@ -3803,7 +3804,7 @@ export function lienzoJineteChico({ persona = true, silla = true, vista = 'lado'
       esPersona[k] = marca;
     }
   });
-  if (silla) pinta(SILLA_CHICA_DE[vista], 0);
+  if (silla) pinta(SILLA_CHICA_DE[vista], 0, manta ? { ...COLORES_SILLA, ...manta } : COLORES_SILLA);
   // (Apuntando, la funda queda vacía: sin la culata que asoma.)
   if (silla && rifle) pinta(apunta == null || revolea || lanza || tiraSoga ? FUNDA_CHICA[vista] : { ...FUNDA_CHICA[vista], filas: FUNDA_CHICA[vista].filas.map((f) => f.replace(/h/g, '.')) }, 0, COLORES_FUNDA);
   // (🆕 `lazo`: con la soga enrollada detrás de la silla, ver LAZO_CHICO.)

@@ -63,7 +63,7 @@ La primera carta, nueva (reemplaza a la de "te entrego al hombre que mató a tu 
 
 **Cole viene** cuando pasa una de dos cosas (las dos se ven):
 - **La fama llega a "El Cuervo pesa"**: **300**. Es el camino del que roba bien.
-- **O la recompensa llega a $900.** Es el camino del que mata o al que agarran seguido: la ley manda a su mejor hombre
+- **O la recompensa llega a $1.000** (antes $900; Santi lo subió el 2026-11-30). Es el camino del que mata o al que agarran seguido: la ley manda a su mejor hombre
   igual, pero con otra cara (y llega antes, sin haber vivido media historia).
 
 *(Santi eligió estos números el 2026-11-23, con el simulador: `simulador/fama.js`, `simulador/resultados-fama.md`.
@@ -183,7 +183,7 @@ todo: lo que queda sin pasar se pierde, y es otra partida *(BRUJULA.md: corta y 
 | Cuarta semana | **El pedido de Dagget**: su sobrino | Cuando la segunda paga ya está en el horario, alguien baja al pueblo y Dagget no vio el pañuelo |
 | | **La segunda paga** | 10 días después de que pasó la primera |
 | | **El pueblo se seca** | 3 días después de que asaltaste la segunda paga (si asaltaste las dos) |
-| Al final | **"Cole viene por ti"** (el diario y la carta de J.Mc.) | La fama llega a 300, la recompensa a $900, o el tren de los Rennick (J.Mc. hace creer que fue el Cuervo) |
+| Al final | **"Cole viene por ti"** (el diario y la carta de J.Mc.) | La fama llega a 300, la recompensa a $1.000, o el tren de los Rennick (J.Mc. hace creer que fue el Cuervo) |
 | | **Santiago no quiere ir al norte** | A la mañana siguiente de "Cole viene" |
 | | **El Marshal en el tren** | El de pasajeros que dice la carta: 4 días después de "Cole viene" |
 | | **La salida** | La noche que vuelves del tren de Cole (o la noche que ese tren pasa sin ti) |
@@ -441,7 +441,7 @@ el desierto ya no da.
 
 ## "Cole viene por ti"
 
-**Cuándo**: la fama llega a 300, la recompensa a $900, o J.Mc. le hace creer que el Cuervo mató a tres (el tren de los
+**Cuándo**: la fama llega a 300, la recompensa a $1.000, o J.Mc. le hace creer que el Cuervo mató a tres (el tren de los
 Rennick). A la mañana siguiente:
 
 > *El diario: "El marshal federal **Reuben Cole** llega a Cardón Rojo en el de pasajeros del lunes para cazar al

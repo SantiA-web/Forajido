@@ -1412,7 +1412,9 @@ export function createHuidaScene(services) {
       yo.recargando = arma.reloadTime * costoDeRecargar();
       return;
     }
-    if (!input.mouse.down || yo.fireTimer > 0) return;
+    // (🔁 También el recién apretado: con un clic cortito —apretar y soltar entre dos cuadros— `down` ya era false y el tiro se
+    // perdía. Santi: "arreglá el click cortito".)
+    if (!(input.mouse.down || input.mouse.pressed) || yo.fireTimer > 0) return;
     if (yo.balas <= 0) { yo.recargando = arma.reloadTime * costoDeRecargar(); return; }
 
     const [ox, oy] = boca();

@@ -43,10 +43,12 @@
  * básicas, como el resto de los lugares del campo (las dibuja campoScene en `piezasDe`).
  */
 import { dibujarPersona, tendidoNuevo } from '../entities/figura.js';
+import { dibujarAnimal, dibujarJinete } from '../entities/caballo.js';
+import { CONFIG } from '../data/config.js';
 import { sortearAspecto } from '../entities/estiloNuevo/gente.js';
 import { dibujarAviso } from '../entities/figura.js';
 import { ARMAS_GUARDIA } from '../data/armasGuardia.js';
-import { columnaDe, tocaCuerpo, danioEnColumna } from './cuerpos.js';
+import { columnaDe, columnaMontado, tocaCuerpo, danioEnColumna } from './cuerpos.js';
 
 function hash(a, b) {
   let h = 0;
@@ -145,7 +147,8 @@ const armadoDe = (tipo) => ARMADO[tipo] || ARMADO.buscadores;
 export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, decir, menu, TC, audio, subirFama, darAgua, libre = () => true,
   james = null, soltar = null, alcanceDe = () => 0, rocas = () => [], tapa = () => false, puedenTirar = () => true, pasarParte = null, puedePasarParte = () => true,
   comoVa = () => ({ ruido: 1, vista: 1, oculto: false }), vistaDeNoche = 0.5, tirarDinamita = null, darDinamita = () => false, bultosMax = 2,
-  caza = null, datoCaza = null }) {
+  caza = null, datoCaza = null, crimen = () => {}, ley = () => null }) {
+  // (🚶 `ley()`: world/ley.js, para el testigo que va a pie al pueblo —ver `avisar`—.)
   // (🦌 Para los cazadores: `caza` —CAMPO.caza, lo que vale cada cuero— y `datoCaza(x, y)` —la caza buena de hoy cerca
   // de ahí, [{ tipo, n }], que además queda marcada en el mapa—.)
   // (🏴 Para los bandidos: `comoVa()` —cuánto ruido haces y cuánto se te ve, como para los animales, y si estás metido en
@@ -268,15 +271,19 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
       const arma = (gr.armas || [])[i] || null;
       // (👁️ `miraFuego`: para dónde mira tranquilo, sentado. `sosp`: su sospecha, de 0 a 1 —ver `vigilar`—.)
       gente.push({ i, x: muerto ? muerto.x : x, y: muerto ? muerto.y : y, sx: x, sy: y, mira: Math.atan2(p.y - y, p.x - x), miraFuego: Math.atan2(p.y - y, p.x - x), sosp: 0, sospMem: 0,
-        muerto: !!muerto, fuera: false, fase: 0, ent: { _aspecto: sortearAspecto('pasajero', azarFijo(gr.id + (gr.bandidos ? p.clave : '') + (gr.vuelven && G.gen ? 'g' + G.gen : '') + i)) },
+        muerto: !!muerto, fuera: !!(G.idos || []).find((m) => m.clave === p.clave && m.i === i), fase: 0, ent: { _aspecto: sortearAspecto('pasajero', azarFijo(gr.id + (gr.bandidos ? p.clave : '') + (gr.vuelven && G.gen ? 'g' + G.gen : '') + i)) },
         arma, vida: 100, balas: arma ? ARMAS_GUARDIA[arma].cargador : 0, recarga: 0, pelea: false, plan: null, oculto: false, camina: false,
         // (🏃 `avanza`: te va a buscar. 🏴 `lado`: rodea por ese costado. `guardia`: el que hace guardia de noche.)
         avanza: !!arma && (gr.avanza || P.avanza.armas).includes(arma),
         lado: arma && (gr.flanco || []).includes(arma) ? (lados++ % 2 ? -1 : 1) : 0,
         dinamita: i === conDinamita ? 1 : 0, guardia: !!gr.bandidos && i === n - 1, ronda: hash(gr.id, i) * 6 });
     }
-    return { id: gr.id, gr, p, x: p.x, y: p.y, clave: p.clave, oro: entre(gr.oro, hash(gr.id + p.clave, 3)),
+    const a = { id: gr.id, gr, p, x: p.x, y: p.y, clave: p.clave, oro: entre(gr.oro, hash(gr.id + p.clave, 3)),
       gente, alerta: 0, huyen: false, despiertos: false, abandonado: false, robados: false, nota: 0, avisado: false, enojados: false };
+    // (🚶 El testigo que iba a avisar —se armó de nuevo el campamento—: sigue yendo, desde su lugar.)
+    const Mj = G.mensajero;
+    if (Mj && Mj.clave === p.clave && gente[Mj.i] && !gente[Mj.i].muerto) { gente[Mj.i].mensajero = true; gente[Mj.i].salir = 0; a.aviso = Mj.aviso; }
+    return a;
   }
 
   const vivos = (a) => a.gente.filter((p) => !p.muerto && !p.fuera);
@@ -305,6 +312,7 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
         const Gv = guardadoDe(a.id);
         Gv.vacioHasta = hoy() + C[a.gr.tipo].vacia; Gv.gen = (Gv.gen || 0) + 1;
       }
+      if (a.aviso != null) mensajero(a, dt);
       if (!a.huyen) continue;
       // 🔫 Los armados pelean (ver `pelear`).
       const J = james ? james() : null;
@@ -341,10 +349,92 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
           p.x = nx; p.y = ny; p.fase += paso; p.mira = Math.atan2(Math.sin(th) * PROF, Math.cos(th));
           break;
         }
-        if (lejosDe(p.x, p.y, a) > C.seVan * M) p.fuera = true;
+        // (🚶 El que escapa y se pierde de vista también lleva la noticia al pueblo.)
+        if (lejosDe(p.x, p.y, a) > C.seVan * M) { if (a.gr.bandidos) p.fuera = true; else seFue(a, p); }
       }
       // (🏴 Se fue el último —el que escapaba—: se resuelve la cadena.)
       if (a.gr.bandidos && !vivos(a).length && !a.resuelto) resolver(a);
+    }
+  }
+
+  /**
+   * 🚶 UN CRIMEN CON TESTIGO (2026-11-30, Santi eligió la 1: "que el testigo salga de verdad"; antes el aviso era una
+   * cuenta y el colono seguía en su lugar): uno de los que quedaron —no uno que pelea— sale a pie hacia el pueblo de
+   * esa área a avisar a los alguaciles, y se lo ve irse. Si lo matas antes de que se pierda de vista, sale otro; si no
+   * queda nadie, no avisa nadie. Sin la ley, el aviso de siempre.
+   */
+  // (💰 `debe`: la recompensa y la fama del crimen; se cobran cuando el aviso llega al pueblo —ver `cobrar` en ley.js—.)
+  function avisar(a, x, y, debe = null) {
+    const Ly = ley();
+    if (!Ly) { cobrarYa(debe); crimen(x, y, { testigo: true }); return; }
+    // (🐎 Los que no andan en carreta van a caballo.)
+    const av = Ly.crimen(x, y, { testigo: true, aPie: true, aCaballo: aCaballoDe(a), debe });
+    if (!av) { cobrarYa(debe); return; }
+    // (Ya había salido uno con la noticia de antes: ése avisa.)
+    if (!av || !Ly.pendiente(av.id)) return;
+    a.aviso = av.id;
+    elegirMensajero(a);
+  }
+  // (🐎 Todos a caballo menos los colonos —la carreta rota—: Santi, "Todos van a caballo salvo los colonos".)
+  const aCaballoDe = (a) => !(C.avisanAPie || []).includes(a.gr.tipo);
+  /** Sin la ley, como antes: la recompensa y la fama en el momento. */
+  function cobrarYa(debe) {
+    if (!debe) return;
+    const Gm = g();
+    Gm.bounty = (Gm.bounty || 0) + (debe.recompensa || 0);
+    if (debe.fama > 0) subirFama(Gm, debe.fama, { conRecompensa: false });
+  }
+  /** Lo que dice la cuenta de un crimen con testigo: con la ley, lo que va a subir si la noticia llega. */
+  const cuentasAviso = (recompensa, fama, honor) => (ley() ? TC.ley.siLlega({ recompensa, fama, honor }) : TC.carreta.cuentas({ recompensa, fama, honor, testigo: true }));
+  /** El que va a avisar: el último de los que quedaron y no pelean (en los colonos, el hijo). */
+  function elegirMensajero(a) {
+    if (a.gente.some((p) => p.mensajero && !p.muerto && !p.fuera)) return null;
+    const libres = vivos(a).filter((p) => !p.pelea);
+    const p = libres[libres.length - 1];
+    if (!p) return null;
+    p.mensajero = true; p.aCaballo = aCaballoDe(a); p.salir = p.aCaballo ? ley().testigo().ensilla : ley().testigo().sale;
+    guardadoDe(a.id).mensajero = { clave: a.clave, i: p.i, aviso: a.aviso };
+    return p;
+  }
+  /** 🚶 Cada cuadro, con un aviso en camino: el testigo camina al pueblo; perdido de vista, la noticia ya va. */
+  function mensajero(a, dt) {
+    const Ly = ley(), G = guardadoDe(a.id);
+    let p = a.gente.find((q) => q.mensajero && !q.muerto && !q.fuera);
+    // (Ya va la noticia —pasó el tiempo sin ti, o la llevó otro—: el que caminaba ya no está.)
+    if (!Ly || !Ly.pendiente(a.aviso)) { if (p) seFue(a, p); a.aviso = null; G.mensajero = null; return; }
+    if (!p) p = elegirMensajero(a);
+    if (!p) {
+      // (Muertos todos: nadie va a avisar. Si quedan, pero peleando, sale uno cuando dejen.)
+      if (!vivos(a).length) { Ly.callado(a.aviso); decir(TC.ley.nadieAvisa, 3); a.aviso = null; G.mensajero = null; }
+      return;
+    }
+    // (Escapando, lo mueve lo de siempre —lejos de ti—; perdido de vista, avisa igual.)
+    if (a.huyen && !a.rendidos) return;
+    if (p.salir > 0) { p.salir -= dt; return; }
+    const meta = Ly.haciaDonde(a.aviso);
+    if (!meta) return;
+    if (!p.camina) { p.camina = true; p.aCaballo = aCaballoDe(a); p.gallop = 0; p.pose = 0; decir((p.aCaballo ? TC.ley.vaAvisarACaballo : TC.ley.vaAvisar)(meta.nombre), 3.5); }
+    const th0 = Math.atan2((meta.y - p.y) / PROF, meta.x - p.x), paso = Ly.velTestigo(p.aCaballo) * dt;
+    for (const giro of [0, 0.5, -0.5, 1, -1, 1.5, -1.5]) {
+      const th = th0 + giro, nx = p.x + Math.cos(th) * paso, ny = p.y + Math.sin(th) * paso * PROF;
+      if (!pisa(nx, ny)) continue;
+      p.x = nx; p.y = ny; p.fase += paso; p.mira = Math.atan2(Math.sin(th) * PROF, Math.cos(th));
+      // (🐎 El galope y para dónde mira el caballo, como los jinetes de la ley.)
+      p.rumbo = th; p.gallop = (p.gallop || 0) + paso / Ly.galope;
+      const crudo = Math.sin(th) * 4;
+      if (Math.abs(crudo - (p.pose || 0)) > 0.8) p.pose = Math.max(-4, Math.min(4, Math.round(crudo)));
+      break;
+    }
+    if (lejosDe(p.x, p.y, a) > C.seVan * M) seFue(a, p);
+  }
+  /** Se perdió de vista (escapando o yendo a avisar): no vuelve esta parada; si había un aviso esperando, lo lleva él. */
+  function seFue(a, p) {
+    p.fuera = true; p.camina = false;
+    const G = guardadoDe(a.id), Ly = ley();
+    (G.idos || (G.idos = [])).push({ clave: a.clave, i: p.i });
+    if (a.aviso != null) {
+      if (Ly && Ly.pendiente(a.aviso)) Ly.partio(a.aviso, p.x, p.y);
+      a.aviso = null; G.mensajero = null;
     }
   }
 
@@ -891,10 +981,12 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
   /** 🌙 El de guardia de los bandidos, de noche con los demás durmiendo: se lo ve aunque al campamento no. */
   const guardiaSuelto = (a) => a.gr.bandidos && deNoche() && !a.despiertos && !a.abandonado && !a.huyen;
   /** Los que se ven (y a los que se les puede pegar). */
-  const visibles = (a) => (aLaVista(a) ? vivos(a) : guardiaSuelto(a) ? vivos(a).filter((p) => p.guardia) : []);
+  // (🚶 El testigo que va a avisar se ve —y se le puede tirar— aunque el campamento duerma.)
+  const visibles = (a) => (aLaVista(a) ? vivos(a) : vivos(a).filter((p) => (p.guardia && guardiaSuelto(a)) || (p.mensajero && p.camina)));
   /** La columna de una persona (world/cuerpos.js): sentada tranquila; de pie, alerta o despierta. */
   const sentado = (a) => !deNoche() && !a.alerta && !a.huyen && !a.robados && !a.rendidos;
-  const columna = (a, p) => columnaDe(p.x, p.y, p.pelea ? (p.oculto ? 'agachado' : 'pie') : sentado(a) ? 'sentado' : 'pie', K, M);
+  // (🐎 El que se va a caballo: la columna del jinete, sobre la silla —como los de la ley—.)
+  const columna = (a, p) => p.mensajero && p.camina && p.aCaballo ? columnaMontado(p.x, p.y - 10.5, K, M) : columnaDe(p.x, p.y, p.pelea ? (p.oculto ? 'agachado' : 'pie') : sentado(a) ? 'sentado' : 'pie', K, M);
 
   /**
    * 🔫 Una bala de (x0, y0) a (x1, y1): si le pega a alguien devuelve true (la bala se queda ahí). Al que no tiene arma
@@ -995,8 +1087,10 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
     // 🧾 Un civil muerto: el honor baja siempre; si quedó otro vivo, te vio.
     const testigo = vivos(a).length > 0;
     Gm.honor = (Gm.honor || 0) + matar.honor;
-    if (testigo) { Gm.bounty = (Gm.bounty || 0) + matar.recompensa; subirFama(Gm, matar.fama, { conRecompensa: false }); }
-    decir(TC.acampados[a.gr.tipo].mataste(TC.carreta.cuentas({ recompensa: testigo ? matar.recompensa : 0, fama: testigo ? matar.fama : 0, honor: matar.honor, testigo })), 4.5);
+    // (⚖️ Los alguaciles: con un testigo vivo, cuando llega al pueblo —🚶 a pie, ver `avisar`—; si no quedó nadie, mañana.)
+    // (💰 La recompensa y la fama, cuando llegue la noticia: si callas al testigo, no suben.)
+    if (testigo) avisar(a, p.x, p.y, { recompensa: matar.recompensa, fama: matar.fama }); else crimen(p.x, p.y, { testigo: false });
+    decir(TC.acampados[a.gr.tipo].mataste(testigo ? cuentasAviso(matar.recompensa, matar.fama, matar.honor) : TC.carreta.cuentas({ recompensa: 0, fama: 0, honor: matar.honor, testigo })), 4.5);
     espantar(a);
     return true;
   }
@@ -1189,15 +1283,15 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
         Pp.oroTomado = true;
         const fardo = !Pp.fardoTomado && !llevarFardo(a, Pp, true);
         const Gm = g(), R = B.robar;
+        // (💰 La recompensa y la fama, cuando llegue la noticia.)
+        avisar(a, a.x, a.y, { recompensa: R.recompensa, fama: R.fama });
         Gm.money += a.oro; Gm.honor = (Gm.honor || 0) + R.honor;
-        Gm.bounty = (Gm.bounty || 0) + R.recompensa;
-        if (R.fama > 0) subirFama(Gm, R.fama, { conRecompensa: false });
         G.fin = { clave: a.clave, dia: hoy(), abandonado: false };
         a.robados = true;
         // (🎲 Se sortea ahora si te tiran al darte vuelta: Santi, "50-50".)
         a.espalda = Math.random() < B.espalda; a.espaldaT = 0;
         audio.play('cock');
-        decir(T.robaste(a.oro, fardo, cuentas({ recompensa: R.recompensa, fama: R.fama, honor: R.honor, testigo: true })), 4.5);
+        decir(T.robaste(a.oro, fardo, cuentasAviso(R.recompensa, R.fama, R.honor)), 4.5);
         return false;
       }
       return false;
@@ -1261,14 +1355,14 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
         if (!a.rendidos) { a.firme = true; a.alerta = 8; audio.play('cock'); menu.abrir(T.titulo, [{ id: 'irse', texto: T.opciones.irse }], () => false, T.firme); return true; }
         Pp.oroTomado = true;
         const Gm = g(), R = B.robar;
+        // (💰 La recompensa y la fama, cuando llegue la noticia.)
+        avisar(a, a.x, a.y, { recompensa: R.recompensa, fama: R.fama });
         Gm.money += a.oro; Gm.honor = (Gm.honor || 0) + R.honor;
-        Gm.bounty = (Gm.bounty || 0) + R.recompensa;
-        if (R.fama > 0) subirFama(Gm, R.fama, { conRecompensa: false });
         llevarComida(B);
         nuevoFin({ abandonado: false });
         a.robados = true;
         audio.play('loot');
-        decir(T.robaste(a.oro, R.comida, cuentas({ recompensa: R.recompensa, fama: R.fama, honor: R.honor, testigo: true })), 4.5);
+        decir(T.robaste(a.oro, R.comida, cuentasAviso(R.recompensa, R.fama, R.honor)), 4.5);
         return false;
       }
       return false;
@@ -1328,6 +1422,8 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
           const no = llevarFardo(a, P, false);
           if (no) { decir(no, 2.5); return false; }
           const Gm = g(); Gm.honor = (Gm.honor || 0) + B.robar.honor;
+          // (⚖️ Dormidos: no te vieron, pero a la mañana se dan cuenta y avisan.)
+          crimen(a.x, a.y, { testigo: false });
           decir(T.tomasteFardo(cuentas({ honor: B.robar.honor, testigo: false })), 4);
           audio.play('loot');
           return false;
@@ -1335,6 +1431,7 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
         if (id === 'robar' && !P.oroTomado) {
           P.oroTomado = true;
           const Gm = g(); Gm.money += a.oro; Gm.honor = (Gm.honor || 0) + B.robar.honor;
+          crimen(a.x, a.y, { testigo: false });
           llevarComida(B);
           G.fin = { clave: a.clave, dia: hoy(), abandonado: false, dormidos: true, arreglada: !!(P.arreglada || (G.fin && G.fin.clave === a.clave && G.fin.arreglada)) };
           decir(T.robasteDormidos(a.oro, cuentas({ honor: B.robar.honor, testigo: false })), 4.5);
@@ -1387,13 +1484,13 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
         // 🧾 Con ellos mirando: te vieron. Se van al día siguiente y no vuelven.
         P.oroTomado = true;
         const Gm = g(), R = B.robar;
+        // (💰 La recompensa y la fama, cuando llegue la noticia.)
+        avisar(a, a.x, a.y, { recompensa: R.recompensa, fama: R.fama });
         Gm.money += a.oro; Gm.honor = (Gm.honor || 0) + R.honor;
-        Gm.bounty = (Gm.bounty || 0) + R.recompensa;
-        if (R.fama > 0) subirFama(Gm, R.fama, { conRecompensa: false });
         G.fin = { clave: a.clave, dia: hoy(), abandonado: false };
         a.robados = true;
         audio.play('cock');
-        decir(T.robaste(a.oro, cuentas({ recompensa: R.recompensa, fama: R.fama, honor: R.honor, testigo: true })), 4.5);
+        decir(T.robaste(a.oro, cuentasAviso(R.recompensa, R.fama, R.honor)), 4.5);
         return false;
       }
       return false;
@@ -1496,14 +1593,31 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
           continue;
         }
         const deGuardia = p.guardia && guardiaSuelto(a);
-        if (p.fuera || (!aLaVista(a) && !deGuardia)) continue;
+        const yendo = p.mensajero && p.camina;
+        if (p.fuera || (!aLaVista(a) && !deGuardia && !yendo)) continue;
         const luz = noche ? -1 : 0, aspecto = p.ent._aspecto;
         // 🏴 El de guardia, caminando con el arma; y el que vuelve a su lugar después de pelear.
         // (🔁 2026-11-30: la `fase` entera, sin `/ 4`: las piernas cuentan lo recorrido, como las tuyas. Con `/ 4` iban
         // cuatro veces más lentas que el cuerpo y patinaba *(Santi: "se mueven sin mover las piernas")*.)
         // (👁️ La sospecha, arriba de la cabeza, como en el tren: se llena mientras te nota.)
         const conSospecha = (fig) => { if (fig && p.sosp > 0.02 && !a.avisado && !p.pelea) dibujarAviso(r, p.x, fig.arriba, 'sospecha', p.sosp); };
-        if (deGuardia || p.vuelve) {
+        // (🐎 El testigo que se va a caballo: el jinete de la banda —gente del tren, con su ropa— en un caballo.)
+        if (yendo && p.aCaballo) {
+          out.push({ y: p.y + 7, draw: () => {
+            const T0 = CONFIG.ambiente.zancadaCada, zancada = { t: ((p.gallop % T0) + T0) % T0, T: T0 };
+            const trote = Math.round(Math.cos((zancada.t / T0 - 0.15) * Math.PI * 2) * 1.2), alOeste = Math.cos(p.rumbo || 0) < 0;
+            r.ctx.save();
+            r.ctx.globalAlpha = 0.25; r.ctx.fillStyle = '#000'; r.ctx.beginPath(); r.ctx.ellipse(p.x, p.y + 7, 12, 2.5, 0, 0, Math.PI * 2); r.ctx.fill(); r.ctx.globalAlpha = 1;
+            if (alOeste) { r.ctx.translate(Math.round(p.x) * 2, 0); r.ctx.scale(-1, 1); }
+            const montura = dibujarAnimal(r, p.x, p.y, zancada, trote, 1, p.pose || 0, null, noche);
+            dibujarJinete(r, montura.asiento.x, montura.asiento.y, p.pose || 0, 2, { detalles: 'banda', aspecto: p.ent._aspecto, ent: p.ent }, montura);
+            montura.adelante();
+            r.ctx.restore();
+          } });
+          continue;
+        }
+        // (🚶 Y el testigo que va al pueblo a avisar.)
+        if (deGuardia || p.vuelve || yendo) {
           out.push({ y: p.y + 2, draw: () => conSospecha(dibujarPersona(r, { tipo: 'pasajero', x: p.x, pies: p.y, angulo: p.mira, interior: true, luz,
             fase: p.camina ? p.fase : null, modo: 'caminar', nuevo: { arma: p.arma, empuna: 0, funda: false, aspecto, ...(p.camina ? {} : { piernas: 'quieto' }) } })) });
           continue;

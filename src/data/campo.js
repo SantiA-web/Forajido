@@ -92,6 +92,91 @@ export const CAMPO = {
   depurar: { campamentosEnMapa: true, colores: { buscadores: '#8a3a9a', colonos: '#2f8a3a', contrabandistas: '#c8641e', salteadores: '#2a5ac8' } },
 
   viaje: { activa: true, llega: 0.7, fundido: 0.45, negro: 0.3, pueblos: ['sancristobal', 'piedraroja', 'pasodeloro', 'alamoseco', 'fuertebravo'] },
+  /**
+   * ⚖️ LA LEY (etapa 6 del campo con vida; world/ley.js) *(Santi, 2026-11-30: "Siempre hay ley, pero no siempre me
+   * buscan a mí")*. Etapa 1: las áreas (una por pueblo del viaje rápido) y los alguaciles de cada pueblo.
+   *  - `vivoA`: a menos de estos metros de ti andan de verdad (buscan el camino, en fila); más lejos, derecho.
+   *  - `salto`: segundos de luz de golpe (esperar, volver días después) que se hacen de lejos aunque estés cerca.
+   *  - `alguaciles`: `base` hombres por crimen; `cuervo`: [fama desde, hombres] si el testigo dijo que fuiste tú *(Santi:
+   *    "fama de 0 a 75, tres. De 75 a 150 cuatro, de 150 a 250 cinco, más de 250 seis")*; `larga` y `corta`: sus armas
+   *    (la mitad cada una; impares, una corta más); `velocidad` (a galope hacia el crimen, en galopes del Criollo: "corren
+   *    velozmente a dónde ocurrió") y `trote` (dando vueltas y volviendo); `merodea`: `dias` de luz por la zona *(mío:
+   *    2; Santi: "si pasan días sin pistas entonces regresan")*, a menos de `radio` metros, parándose `para` segundos
+   *    en cada lugar; `fila`: metros entre uno y otro; `tramo`: metros de cada camino que busca el primero; `porCuadro`:
+   *    milisegundos por cuadro para buscarlo; `trabado`: segundos sin acercarse antes de buscar de nuevo;
+   *    `saltoSinCamino`: segundos de luz que van derecho si no encuentran camino; `giro`: radianes por segundo.
+   *  - `ve` (etapa 3): `reconoce`: [fama desde, metros] a los que te reconocen *(Santi: "0 a 25 nadie me conoce, 25 a 75 me
+   *    reconocen si me ven"; las distancias, mías: 10, 20, 30 y 40 m)*; `cono`: radianes a cada lado de adonde miran;
+   *    `siempre`: más cerca que esto te ven aunque miren a otro lado; `agachado`: lo que se achica la distancia si vas
+   *    agachado; `tarda`: segundos de sospecha para reconocerte en el borde (cerca, la mitad); `galope`: cuánto más
+   *    rápido si vas al galope; `olvida`: lo que baja por segundo sin verte; `acto`: metros a los que ven un crimen.
+   *  - `alto`: `ventana` segundos para rendirte con [H] (en el tren, 1,5; a caballo y en campo abierto, más) y a cuántos
+   *    metros se arriman (`cerca`).
+   *  - `vigila`: con fama y sin recompensa, te siguen `dura` segundos a `lejos` metros; después no te vuelven a mirar
+   *    por `olvida` segundos de luz.
+   *  - `pelea`: como la escolta de las carretas; `dentro`: la parte de su alcance a la que se quedan los de revólver.
+   *    Etapa 4: te ven a menos de `vista` metros (no metido en una mata); `olvidan` segundos sin verte y te perdieron:
+   *    van a donde te vieron por última vez y siguen tus huellas. 🔁 Antes te soltaban a 120 m y volvían a lo suyo.
+   *  - `huellas` (etapa 5): una cada `cada` metros, duran `dias` días *(Santi: "haría que las huellas duren 2 días")*;
+   *    se dibujan cada `dibujo` metros y se ven a menos de `seVen` metros de ti *(Santi: "que se dibujen")*;
+   *    un salto de más de `salto` metros (el viaje rápido) corta el rastro, como el agua y la piedra.
+   *  - `pista`: buscan tus huellas a menos de `busca` metros del crimen (o de donde te vieron); las siguen a `velocidad`
+   *    (en galopes del Criollo: más despacio que tú al galope, así que si no paras no te alcanzan), de a `tramo` metros;
+   *    al final del rastro, si te ven a menos de `cerca` metros, el alto; si no, miran `espera` segundos y vuelven a mirar.
+   *  - `cuentas`: cada alguacil muerto con testigo, lo de un guardia del tren (`CONFIG.bounty.pesoGuardia` y
+   *    `HISTORIA.fama.guardia`).
+   *  - `alguaciles.reponen`: días que un pueblo queda sin alguaciles si los matas a todos.
+   *  - `aviso` (etapa 2): dos crímenes a menos de `junta` metros, en la misma área y antes de que salgan, son un solo
+   *    aviso. 🚶 En los campamentos el testigo va a pie (`aPie` m/s), y sale `sale` segundos después *(Santi eligió que el
+   *    testigo salga de verdad)*. 🐎 Todos menos los colonos (`acampados.avisanAPie`) ensillan `ensilla` segundos y
+   *    van a galope, como los alguaciles. 💰 La recompensa y la fama de ese crimen suben cuando el aviso llega al pueblo;
+   *    si matas al testigo y no avisa nadie, no suben.
+   *    🛞 En las carretas, los que quedan vivos (el conductor, los pasajeros, los guardias) se llevan la noticia: cuando
+   *    la carreta queda a más de `seVa` metros de ti, el aviso llega cuando llegaría la carreta (asustada,
+   *    `carretas.vel.rapidaDe`); si los matas a todos
+   *    antes, nadie avisa. 🪖 Los soldados van también a los crímenes sin testigo (los de la mañana).
+   *  - 👢 `huellas.aPie`: a pie, pisadas de bota que duran esa parte de lo que duran las del caballo.
+   *  - 🔥 `fogon.cama`: el bulto del que duerme (para tirarle); `pelea.despiertan`: segundos que tardan en tirar al
+   *    despertarse.
+   *  - 🪖 `soldados` (etapa 6, el plan aprobado): salen de `fuerte`; `patrullas`: [fama desde, cuántas, hombres en cada
+   *    una] (la tabla aprobada: 75 una de 3, 150 dos de 4, 250 tres); uno de arma `corta` y los demás de `larga`, `chalecos` con
+   *    chaleco; `velocidad` a galope tendido (en galopes del Criollo); `merodea`: días sin pistas antes de volver a
+   *    recorrer los caminos; `descansa`: días en el fuerte después de llevarte; `reponen`: días si los matas a todos;
+   *    `cuentas`: cada uno muerto con testigo, el doble que un alguacil; `oyen`: metros a los que oyen un tiro y la
+   *    dinamita; `recorre`: cada punto del camino a más de `minimo` metros del anterior, parándose `para` segundos.
+   *  - `fogon`: de noche, sentados a `radio` metros del fuego; los caballos, ensillados, a `caballos` metros detrás y a
+   *    `entreCaballos` metros uno de otro.
+   */
+  ley: {
+    // (🐎 `choca`: el caballo de la ley con que choca James, medio largo y medio ancho en metros —con el cuerpo de James—.)
+    // (`aparta`: cuánto más grande lo ven ellos para esquivar a James, que no pasen rozándolo.)
+    activa: true, vivoA: 160, salto: 30, choca: { largo: 1.4, ancho: 0.8, aparta: 1.8 },
+    alguaciles: { base: 3, cuervo: [[0, 3], [75, 4], [150, 5], [250, 6]], larga: 'winchester', corta: 'revolver',
+      velocidad: 0.95, trote: 0.45, merodea: { dias: 2, radio: 120, para: [6, 18] },
+      fila: 3.5, tramo: 60, porCuadro: 4, trabado: 3, saltoSinCamino: 8, giro: 3, reponen: 3 },
+    ve: { reconoce: [[25, 10], [75, 20], [150, 30], [250, 40]], cono: 1.2, siempre: 5, agachado: 0.5, tarda: 1.5, galope: 1.6, olvida: 0.4, acto: 60 },
+    alto: { ventana: 3, cerca: 9 },
+    vigila: { dura: 20, lejos: 14, olvida: 240 },
+    pelea: { vista: 100, olvidan: 2, cerca: 8, lejos: 20, dentro: 0.8, orbita: 0.25, separa: 1.2, aparta: 1.2, esquiva: 4, giro: 3, punteria: { quieto: 0.05, andando: 0.12 }, despiertan: 2 },
+    cuentas: { recompensa: 15, fama: 3 },
+    aviso: { junta: 150, aPie: 1.5, sale: 2, ensilla: 6, seVa: 70 },
+    huellas: { cada: 8, dias: 2, salto: 40, dibujo: 2, seVen: 20, aPie: 0.5 },
+    soldados: { fuerte: 'fuertebravo', patrullas: [[75, 1, 3], [150, 2, 4], [250, 3, 4]], larga: 'winchester', corta: 'revolver', chalecos: 2,
+      velocidad: 1, merodea: 3, descansa: 1, reponen: 3, cuentas: { recompensa: 30, fama: 6 }, oyen: { tiro: 150, dinamita: 300 },
+      // (🏜️ `recorre.campo`: la parte de las veces que van a un lugar del campo en vez de a un camino —Santi, 2026-12-01—.)
+      recorre: { minimo: 300, para: [10, 30], campo: 0.5 }, escalona: 120 },
+    // (✂️ Rastrea y corta —Santi, 2026-12-01—: si otra patrulla ya está a menos de `junto` metros del crimen, o con tus
+    // huellas, la que llega después va `adelante` metros más allá de tus últimas huellas, en la dirección de los últimos
+    // `mira` metros de rastro. 🪖 `soldados.escalona`: segundos entre que sale una patrulla del fuerte y la otra.)
+    // (`veces`: cuántas veces se vuelven a adelantar si llegan y te fuiste lejos con las huellas frescas.)
+    corta: { junto: 250, adelante: 250, mira: 150, veces: 1 },
+    pista: { busca: 60, velocidad: 0.6, tramo: 40, cerca: 25, espera: 2 },
+    // (🛏️ `cama`: el acostado medido en su dibujo, en metros desde donde se dibuja —`de` la cabeza `a` los pies,
+    // `arriba`/`abajo`; la cabeza hasta `cabeza`, el torso hasta `torso`—. 🔥 `oyen`: a cuántos metros un tiro o la
+    // dinamita los despierta; `despiertaEn`: segundos que tardan.)
+    fogon: { radio: 2.6, caballos: 5, entreCaballos: 3.2, cama: { de: -0.66, a: 0.98, arriba: 0.26, abajo: 0.3, cabeza: -0.36, torso: 0.24 },
+      oyen: { tiro: 60, dinamita: 150 }, despiertaEn: 0.4 },
+  },
 
   /**
    * ⛺ LOS CAMPAMENTOS DE PASO (etapa 5 del campo con vida, 2026-11-27; world/acampados.js) *(Santi: "dale, vamos con eso
@@ -128,6 +213,8 @@ export const CAMPO = {
   acampados: {
     activa: true,
     cerca: 14, oye: 60, huyen: 15, corren: 3.2, seVan: 70,
+    // (🐎 Los que van a avisar a pie; los demás, a caballo *(Santi: "Todos van a caballo salvo los colonos")*.)
+    avisanAPie: ['colonos'],
     pelea: { reaccion: 0.7, velocidad: 3.4, roca: { a: 25, lejos: 1.5 }, carpa: 1.1, cerca: 5, escondido: [1.0, 2.4], herido: 1.0,
       asoma: 1.3, rafaga: 2, primerTiro: 0.4, asomadoMax: 2.0, apuntar: 1, punteria: { revolver: 0.07, escopeta: 0.06, winchester: 0.05 },
       buscaReparo: 3, sinTiro: 6, suelta: 45,

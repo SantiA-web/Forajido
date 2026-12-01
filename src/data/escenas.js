@@ -315,7 +315,7 @@ export const ESCENAS = {
     opciones: [{ id: 'seguir', alElegir: anota('elDesiertoSeSeco') }],
   },
   // ───────────── al final ─────────────
-  // La fama llega a 300 o la recompensa a $900 (HISTORIA.fama.cole). Su tren, 4 días después (`ENCARGOS.cole.dias`).
+  // La fama llega a 300 o la recompensa a $1.000 (HISTORIA.fama.cole). Su tren, 4 días después (`ENCARGOS.cole.dias`).
   h_cole_viene: {
     quien: 'carta', prioridad: 270,
     cuando: (g) => coleViene(g),

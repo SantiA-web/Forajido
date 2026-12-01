@@ -584,7 +584,7 @@ function dibujarHumo(ctx, L, aMundo, espejo, PASO) {
 export function jineteNuevo(r, { x, y, cuadro, luz, destello, silla = true, vista = 'lado', gente = null, apunta = null }) {
   const PASO = CONFIG.estilo.punto / 4;
   const fino = CONFIG.estilo.bordeGente < CONFIG.estilo.punto;
-  const L = apunta ? lienzoJineteApunta({ vista, cuadro, fino, ...apunta }, luz, !!destello) : gente ? lienzoJineteGente({ aspecto: gente.aspecto, tipo: gente.tipo, vista, cuadro, silla, fino, empuna: gente.empuna, ang: gente.ang }, luz, !!destello) : lienzoJinete({ vista, cuadro, fino, silla }, luz, !!destello);
+  const L = apunta ? lienzoJineteApunta({ vista, cuadro, fino, ...apunta }, luz, !!destello) : gente ? lienzoJineteGente({ aspecto: gente.aspecto, tipo: gente.tipo, vista, cuadro, silla, fino, empuna: gente.empuna, ang: gente.ang, arma: gente.arma || 'winchester' }, luz, !!destello) : lienzoJinete({ vista, cuadro, fino, silla }, luz, !!destello);
   const ix = x - (PIES_NUEVO[0] - 10) * PASO, iy = y - (PIES_NUEVO[1] - 27) * PASO;
   r.ctx.drawImage(L.img, ix, iy, ANCHO_NUEVO * PASO, ALTO_NUEVO * PASO);
   if (fino) estiloNuevo.marcarGente(r.ctx, L.img, ix, iy, ANCHO_NUEVO * PASO, ALTO_NUEVO * PASO);
@@ -600,6 +600,9 @@ export function jineteNuevo(r, { x, y, cuadro, luz, destello, silla = true, vist
  */
 function coloresChicos(gente) {
   const pc = { ...COLORES_JUGADOR, ...coloresDe(gente.aspecto, gente.tipo) };
+  // (🪖 El de chaleco, con el acero del blindado del tren en el pecho —como el blindado tirado— *(Santi: "Que el
+  // chaleco se vea, todo tal cual como en el blindado")*.)
+  if (gente.tipo === 'blindado') Object.assign(pc, { U: 25, V: 24, v: 23 });
   // (El ala del chico es la K: la del color de su sombrero.)
   return { ...pc, R: pc.C, S: pc.L, r: pc.c, K: pc.H };
 }
@@ -674,11 +677,15 @@ export function polvoNuevo(r, x, y, k, noche = false, PASO = CONFIG.estilo.punto
   });
 }
 
+/** 🪖 La manta de la silla de los soldados (N Z X de la silla chica), en azul. */
+export const MANTA_AZUL = { N: 20, Z: 19, X: 18 };
 /** El jinete chico (de lejos): `x` e `y` son la esquina del caballo chico. Devuelve la mano, en sus puntos. */
-export function jineteChico(r, { x, y, luz, destello, persona = true, silla = true, vista = 'lado', gente = null, apunta = null, lazo = false, revolea = false, lanza = false, tiraSoga = false, armaLarga = null }) {
+export function jineteChico(r, { x, y, luz, destello, persona = true, silla = true, vista = 'lado', gente = null, apunta = null, lazo = false, revolea = false, lanza = false, tiraSoga = false, armaLarga = null, manta: mantaDada = null }) {
   const punto = CONFIG.estilo.punto / 2;
   // 🆕 `apunta` (0 a 7, de la mira): el torso que se da vuelta en la silla con el Colt; devuelve también la boca.
-  const L = lienzoJineteChico({ persona, silla, vista, colores: gente ? coloresChicos(gente) : null, rifle: !!gente, apunta, lazo, revolea, lanza, tiraSoga, armaLarga }, luz, !!destello);
+  // (🪖 Los soldados, de azul: también la manta de la silla —la del caballo sin jinete viene en `manta`—.)
+  const manta = mantaDada || (gente && gente.aspecto && gente.aspecto.uniforme === 'azul' ? MANTA_AZUL : null);
+  const L = lienzoJineteChico({ persona, silla, vista, colores: gente ? coloresChicos(gente) : null, rifle: !!gente, apunta, lazo, revolea, lanza, tiraSoga, armaLarga, manta }, luz, !!destello);
   const iy = y + L.arriba * punto, w = L.img.width * punto, h = L.img.height * punto;
   r.ctx.drawImage(L.img, x, iy, w, h);
   estiloNuevo.marcarGente(r.ctx, L.img, x, iy, w, h);

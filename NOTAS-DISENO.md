@@ -21159,6 +21159,49 @@ las caras del grupo nuevo de cazadores.
 - Sin probar jugando: el jinete de revólver en todas las vistas, esperar con [N] con la ley afuera, los soldados
   con el mouse, una partida larga.
 
+## ✅ 2026-12-01 al 2026-12-05: LOS CAZARRECOMPENSAS Y PASO DEL ORO DENTRO DEL CAMPO
+
+Todo en `CAZARRECOMPENSAS.md`, `src/world/pueblo.js`, `src/world/vecinos.js`, `src/data/adentro.js` y `src/world/ley.js`.
+
+- ✅ **Los cazarrecompensas** (CAZARRECOMPENSAS.md manda; franjas $200, $350, $600, $900; Cole a los $1.000): **Eli
+  Pruitt** te rastrea y te quiere vivo; **los Dade** te esperan escondidos a pie donde más vas, con los caballos
+  atados lejos, y te quieren muerto.
+- ✅ **Paso del Oro dentro del campo** *(Santi: "todas tus recomendaciones")*: el plano de noviembre agrandado 1,6
+  veces (James mide 1,80), calle angosta *("que apenas entren dos carretas pegadas")*, cosas de la calle que chocan,
+  cubren y paran balas (barriles de agua que se agujerean, el de pólvora que estalla), la gente con sus horas, jinetes
+  de paso, robar a punta de pistola, la multa por galopar o atropellar, huellas de todos (en el pueblo tu rastro se
+  pierde) y el cuerpo a cuerpo en el campo.
+- ✅ **La ley del pueblo**: dos alguaciles a pie de día; **Dagget** sale cuando hay pelea, grita y da 3 s para
+  rendirte con [H]; los suyos salen en tandas según tu recompensa; muerto, no vuelve. **El telégrafo**: el pueblo
+  llama a las patrullas de los tres pueblos más cerca; [E] en el poste corta el cable *("muy fácil matar a todos en
+  el pueblo e irme")*.
+- ✅ **La cantina se entra caminando**: se levanta el techo y la pared de adelante, barra, piano, mesas y póker que
+  cubren; la gente se agacha, huye o pelea según tu fama; el cantinero tira con la escopeta de dos caños. El tiroteo
+  *("el tiroteo de un juego AAA")*: la dinamita rebota en las paredes y rompe muebles, la ley entra de a uno, arma un
+  cerco en puerta y ventanas y tira dinamita por la ventana si no hay civiles; tu primer tiro en una sala con gente
+  es un crimen. Viñeta roja con poca vida y la vida que vuelve sola hasta 30.
+- ✅ **La oficina del sheriff por dentro**: escritorio, el armero de rifles, el tablero de buscados (con tu cara si
+  tienes recompensa), una celda con rejas (las balas pasan, la gente no). Entrar armado con recompensa es pelea.
+  Dagget adentro asoma 0,6 s antes de tirar *(eligió la opción B: medido en 30 corridas, sobrevives 3 de 30 y matas
+  a Dagget en 8 de 30)* y adentro no grita. 🐛 El guardia trabado entre la pared y un barril: ya no elige reparos
+  que no puede alcanzar (16 corridas, ninguno trabado).
+- ✅ **El techo entero** *(Santi: "es un tema grave, no me gusta que se vea así"; eligió la A)*: la cantina y el
+  sheriff con su techo tan hondo como la sala, sin pasillo; si estás debajo, o lo está un hombre de la ley, el techo
+  y el frente falso se ven transparentes. Las balas que pasan debajo de un techo no se ven *("deberían pasar por
+  debajo")*.
+- ✅ **La armería, el perista y el establo se entran caminando** *(Santi: "hacé la armería y el perista de una")*:
+  - **Armería**: vitrina con revólveres y cajas de balas, el armero de rifles en la pared, cajones de munición. El
+    armero te ofrece la tienda de siempre (al salir vuelves al mismo lugar) y pelea siempre, con escopeta desde
+    detrás de la vitrina. De noche cierra: la puerta no te deja pasar y dice "Cerrado".
+  - **Casa de empeños**: oscura, una sola lámpara, bultos, cajones, barriles y una repisa con lo empeñado. El
+    perista atiende a toda hora y te compra con los tratos de siempre; saca el revólver si tu fama es menor que 150.
+  - **Establo** *(Santi: "seguí con el establo")*: dos boxes con el Criollo y el Mustang detrás de la media puerta,
+    herramientas colgadas, fardos, abrevadero. El caballerizo te ofrece comprar un caballo; cierra de noche.
+- Sin probar jugando: comprar un caballo hasta el final, la balacera completa contra el armero o el perista,
+  regatear, el cerco con civiles adentro.
+- 🔁 **El rumbo cambió (2026-12-05)** *(Santi: "ya no quiero que sea un juego totalmente re jugable")*: misiones de
+  personajes en el campo donde decides cómo afrontarlas, sin repetir si fallas, con consecuencias. Ver BRUJULA.md.
+
 ## Pendientes del concepto original (sin fase asignada todavía)
 
 Campamento, historia principal, fama, compañeros y sus relaciones, caballos,

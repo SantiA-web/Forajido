@@ -74,8 +74,7 @@ scenes.goTo('camp');
 
 const loop = createLoop(
   (dt) => {
-    // [F9]: la prueba del estilo nuevo (ver engine/estiloNuevo.js).
-    estiloNuevo.revisar(input);
+    // (🗑️ 2026-12-02: sin el atajo [F9] —Santi: fuera todos los atajos menos las armas, el cuchillo y la recompensa—.)
     scenes.update(dt);
     input.endFrame();
   },

@@ -216,6 +216,9 @@ export const PLANO = {
       puntos: [[186, 104], [180, 110], [180, 122], [206, 148], [232, 148], [232, 188], [218, 202]] },
     { nombre: 'Camino de la Granja', porque: 'De Piedra Roja al Paso, por los Hale.',
       // (al este por el norte de la vía, baja a la granja, y va entre la Mesa Larga y la vía hasta el Paso)
-      puntos: [[76, 74], [124, 74], [140, 90], [150, 100], [182, 100], [186, 104]] },
+      // (🔁 2026-12-01: el pueblo del Paso está ahora adentro del campo —CAMPO.pueblo—: el camino entra por su calle
+      // principal, la sigue hasta la punta del este, donde no hay casas, y baja a la estación. Antes cortaba en diagonal
+      // por donde ahora están las casas de abajo.)
+      puntos: [[76, 74], [124, 74], [140, 90], [150, 100], [185.55, 100], [185.55, 103.55], [186, 104]] },
   ],
 };

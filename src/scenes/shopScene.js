@@ -91,7 +91,7 @@ export function createShopScene(services) {
      * aparecer en la puerta después de mirar un caballo se siente a
      * teletransporte, igual que pasaba al volver del pueblo al campamento.
      */
-    volver = { x: params.x, y: params.y };
+    volver = { x: params.x, y: params.y, campo: !!params.campo };
 
     // Para depurar desde la consola: FORAJIDO.services.tienda
     services.tienda = {
@@ -126,6 +126,8 @@ export function createShopScene(services) {
 
   function salir() {
     audio.play('cover');
+    // (🔫 Si viniste del armero del pueblo del campo, vuelves ahí, al mismo lugar del local: scenes/campoScene.js.)
+    if (volver.campo) { scenes.goTo('campo', { volviendo: true, puerta: true }); return; }
     scenes.goTo('interior', { id: def.interior, x: volver.x, y: volver.y });
   }
 

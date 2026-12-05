@@ -361,6 +361,8 @@ export function createInteriorScene(services) {
 
   function salir() {
     audio.play('cover');
+    // 🏘️ (Si entraste desde el pueblo del campo, sales a esa misma puerta, en el campo: scenes/campoScene.js.)
+    if (gameState.campo && gameState.campo.puerta) { scenes.goTo('campo', { volviendo: true, puerta: true }); return; }
     scenes.goTo('town', { desde: 'interior', edificio: id });
   }
 

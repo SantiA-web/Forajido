@@ -29,7 +29,10 @@ import { TIEMPO } from '../data/tiempo.js';
 import { COMIDA } from '../data/comida.js';
 import { WEAPONS, DEFAULT_WEAPON } from '../data/weapons.js';
 import { caballoActual, APROXIMACION as A, HORSES } from '../data/horse.js';
-import { gameState } from '../state/gameState.js';
+import { gameState, numero } from '../state/gameState.js';
+import { tasarLote } from '../data/perista.js';
+import { TRATOS } from '../data/tratos.js';
+import { abrirVenta } from './trato.js';
 import { T } from '../text/es.js';
 import { TC } from '../text/campo.js';
 import { pasar, fechaDe, partesHasta } from '../systems/tiempo.js';
@@ -58,9 +61,16 @@ import { crearCarretas } from '../world/carretas.js';
 import { crearAsaltoCarreta } from '../world/asaltoCarreta.js';
 import { crearAcampados } from '../world/acampados.js';
 import { crearLey } from '../world/ley.js';
+import { crearPueblo } from '../world/pueblo.js';
+import { crearVecinos } from '../world/vecinos.js';
+import { crearManoAMano } from '../world/manoAMano.js';
+import { crearMarcas } from '../world/marcas.js';
+import { crearTiendaDelPueblo } from '../systems/tiendaPueblo.js';
+import { INTERIORES } from '../data/interiors.js';
 import { columnaDe, columnaMontado } from '../world/cuerpos.js';
 import { PLANO } from '../data/plano.js';
 import { HUIDA } from '../data/huida.js';
+import { meleeActual, MELEE } from '../data/melee.js';
 
 const PROF = ACHATA;
 /** Las patas que levantan polvo en cada zancada (las mismas que la huida). */
@@ -147,6 +157,14 @@ export function createCampoScene(services) {
   const pueblos = LUGARES.filter((l) => l.id === 'pueblo');
   const PUEBLO_DE_VERDAD = pueblos.slice().sort((a, b) => Math.hypot(a.x - lugar('campamento').x, a.y - lugar('campamento').y)
     - Math.hypot(b.x - lugar('campamento').x, b.y - lugar('campamento').y))[0].puebloId;
+  /**
+   * 🏘️ EL PUEBLO DENTRO DEL CAMPO (2026-12-01, world/pueblo.js, CAMPO.pueblo) *(Santi: "arrancá con el pueblo. Es
+   * importante que tenga buenas colisiones")*: sus casas, sus choques, sus puertas y su gente. Por ahora, el que existe.
+   */
+  const pueblo = CAMPO.pueblo.activa ? crearPueblo({ C: CAMPO.pueblo, PROF }) : null;
+  const esElPueblo = (l) => !!pueblo && l.puebloId === CAMPO.pueblo.id;
+  /** 🛒 El almacén y el diario, los mismos del pueblo de antes (systems/tiendaPueblo.js). */
+  const tienda = crearTiendaDelPueblo({ menu, audio, rng: services.rng });
 
   /** Las huellas: un punto cada `cada` unidades, de la granja al campamento de los Rennick. */
   const huellas = [];
@@ -244,6 +262,13 @@ export function createCampoScene(services) {
     casco = 0;
     polvo.limpiar();
     carneo = null; quieto = 0; quietoEn = null; caballo = null;
+    // 🏘️ (Volviendo de un interior del pueblo: a pie, en la puerta por donde entraste, con el caballo donde lo dejaste.)
+    if (params.puerta && estado.puerta) {
+      const p = estado.puerta;
+      Object.assign(yo, { x: p.x, y: p.y, aPie: true, mira: Math.PI / 2, sobre: null, alto: 0 });
+      caballo = { ...(p.caballo || { x: p.x, y: p.y - 20, rumbo: 0, pose: 0 }), sobre: null, alto: 0 };
+    }
+    estado.puerta = null;
     asalto.reiniciar();
     // 🧭 (Desde el poste del campamento, de viaje a un pueblo: llegas allá, con el tiempo que tardarías, desde negro.)
     if (params.viaje && destinoLugar(params.viaje)) {
@@ -256,9 +281,9 @@ export function createCampoScene(services) {
     // Para mirar y probar desde la consola: FORAJIDO.services.campo
     services.campo = {
       get yo() { return yo; }, get animales() { return fauna.activos; }, get estado() { return estado; }, fauna, get carneo() { return carneo; },
-      LUGARES, huellas, ANCHO, ALTO, ESCALA, deX, deY, red, relieve, M, senales, carretas, asalto, acampados, ley,
+      LUGARES, huellas, ANCHO, ALTO, ESCALA, deX, deY, red, relieve, M, senales, carretas, asalto, acampados, ley, pueblo, get vecinos() { return vecinos; }, get marcas() { return marcas; }, chocaCon: (...a) => chocaCon(...a),
       ir(id) { const l = lugar(id); if (l) { yo.x = l.x + 40; yo.y = l.y + 40; } },
-      get cerca() { return queHayCerca(); }, get lupa() { return lupa(); }, get caballo() { return caballo; }, bajarOSubir: () => bajarOSubir(), obstaculosCerca, bajaDelante: (...a) => bajaDelante(...a), dinamita, restosRotos, explotar: (x, y) => explotar(x, y), piedraEnElTiro: (...a) => piedraEnElTiro(...a), get tiros() { return tiros; }, mouse: () => mouseEnElMundo(),
+      get cerca() { return queHayCerca(); }, get lupa() { return lupa(); }, get caballo() { return caballo; }, bajarOSubir: () => bajarOSubir(), obstaculosCerca, bajaDelante: (...a) => bajaDelante(...a), dinamita, restosRotos, explotar: (x, y, de) => explotar(x, y, de), piedraEnElTiro: (...a) => piedraEnElTiro(...a), get tiros() { return tiros; }, mouse: () => mouseEnElMundo(),
       usar() { const c = queHayCerca(); if (c) usar(c); return c && c.tipo; },
       menu, get mapa() { return mapaAbierto; }, set mapa(v) { mapaAbierto = v; },
       tirarA(a) { a.vivo = false; a.vx = a.vy = 0; },
@@ -286,12 +311,32 @@ export function createCampoScene(services) {
   const fauna = crearFauna({ relieve, deX, deY, PROF, C: CAMPO.caza, galope: HORSES.criollo.sprintSpeed, ANCHO, ALTO, partida: () => guardado() });
   /** 🛞 Las carretas de los caminos (world/carretas.js, CAMPO.carretas). */
   const carretas = crearCarretas({ relieve, PROF, C: CAMPO.carretas, galope: HORSES.criollo.sprintSpeed, segundosPorParte: CAMPO.segundosPorParte, partida: () => guardado() });
+  /**
+   * 🥊 El cuerpo a cuerpo de los que pelean a pie, el del tren (world/manoAMano.js) *(Santi: "no funciona el ataque
+   * cuerpo a cuerpo, quiero que lo pongas tal cual está en el tren con todos los NPC del campo")*: a quemarropa te tiran
+   * en pánico, sin balas te pegan, y tu golpe los echa atrás y los deja tambaleando.
+   */
+  // (🔁 *juez de coherencia: "lo que golpea vale igual"*: el golpe a ti también te echa atrás —`CONFIG.player.knockback`,
+  // como en el tren— y deja la marca de dónde vino. No pasa por tu reparo: es cuerpo a cuerpo, no una bala.)
+  const mano = crearManoAMano({ M: carretas.POR_METRO, PROF, audio, herirJames: (puntos, desde, angulo) => {
+    const antes = yo.vida;
+    herirJames(puntos, null, null);
+    if (!desde || yo.vida >= antes) return;
+    yo.tiroDe = { x: desde.x, y: desde.y, t: CAMPO.cubrirse.marca };
+    if (!yo.aPie || yo.caido) return;
+    const total = CONFIG.player.knockback * 0.12;
+    for (let k = 0; k < 6; k++) {
+      const x = yo.x + (Math.cos(angulo) * total) / 6, y = yo.y + (Math.sin(angulo) * total * PROF) / 6;
+      if (chocaCon(x, y, true)) break;
+      yo.x = x; yo.y = y;
+    }
+  } });
   /** 🔫 Asaltarlas (world/asaltoCarreta.js, CAMPO.carretas.asalto). */
-  const asalto = crearAsaltoCarreta({ carretas, C: CAMPO.carretas, PROF, g: () => gameState, decir: (t, v) => decir(t, v), menu, TC, audio, subirFama,
+  const asalto = crearAsaltoCarreta({ mano, cartuchos: () => cartuchos(), radioCartucho: CAMPO.dinamita.lastima, carretas, C: CAMPO.carretas, PROF, g: () => gameState, decir: (t, v) => decir(t, v), menu, TC, audio, subirFama,
     james: () => dondeEstaJames(), herirJames: (...a) => herirJames(...a), galope: HORSES.criollo.sprintSpeed,
     piedra: (x0, y0, x1, y1, b) => piedraEnElTiro(x0, y0, x1, y1, b), pierde: CAMPO.dinamita.pierde,
     // (🛡️ La cobertura baja delante de alguien: ver bajaDelante.)
-    baja: (sx, sy, col) => bajaDelante(sx, sy, col),
+    baja: (sx, sy, col) => bajaDelante(sx, sy, col), reventarBaja: (de) => reventarBaja(de),
     // (🪨 Las piedras de un rectángulo: el escopetero se cubre detrás de ellas.)
     rocas: (x0, y0, x1, y1) => obstaculosCerca(x0, y0, x1, y1).filter((ob) => ob.tipo === 'roca' && !ob.golpeado),
     // (Adónde escapa campo traviesa una diligencia: los pueblos.)
@@ -308,7 +353,41 @@ export function createCampoScene(services) {
    * ⚖️ La ley (world/ley.js, CAMPO.ley): los alguaciles de cada pueblo. Buscan el camino como tu caballo cuando le
    * silbas, y pasan por donde pasa un caballo.
    */
-  const ley = crearLey({ L: CAMPO.ley, M: carretas.POR_METRO, PROF, galope: HORSES.criollo.sprintSpeed, S: CAMPO.segundosPorParte,
+  /**
+   * 💧 El agua del campo, de una vez (no cambia): vados, orillas de los ríos y tanques, adentro del mapa. 🔁 Sin los
+   * arroyos: son de arena, secos, y en la prueba los Dade esperaban en uno.
+   */
+  let aguadasCache = null;
+  function aguadasDelCampo() {
+    if (aguadasCache) return aguadasCache;
+    const comoPunto = (p) => (Array.isArray(p) ? p : [p.x, p.y]);
+    aguadasCache = [
+      ...relieve.rios.flatMap((r) => r.vados.map(comoPunto)),
+      ...relieve.rios.flatMap((r) => r.pts.filter((_, i) => i % 3 === 0).map(comoPunto)),
+      ...LUGARES.filter((l) => l.id === 'tanque').map((l) => [l.x, l.y]),
+    ].filter(([x, y]) => x > 500 && y > 500 && x < ANCHO - 500 && y < ALTO - 500);
+    return aguadasCache;
+  }
+  /**
+   * 🪨 Adonde vas seguido, donde te pueden esperar los cazadores *(Santi: "no deberían estar solo en las zonas de
+   * aguas, son muy pocas")*: el agua y los lugares —tu campamento, los pueblos, el puesto, la granja, la mina, los
+   * Rennick—, cada uno con su radio: [x, y, radio].
+   */
+  let esperasCache = null;
+  function esperasDelCampo() {
+    if (esperasCache) return esperasCache;
+    esperasCache = [
+      ...aguadasDelCampo().map(([x, y]) => [x, y, 0]),
+      // (🏘️ El pueblo que se camina lleva la marca 'pueblo': ahí te esperan adentro —world/ley.js, `puntoEnElPueblo`—.
+      // 🔁 Con su centro y su ancho de verdad: el del lugar es el de la estación, al costado.)
+      ...LUGARES.filter((l) => l.id !== 'tanque' && l.x > 500 && l.y > 500 && l.x < ANCHO - 500 && l.y < ALTO - 500).map((l) => (esElPueblo(l)
+        ? [pueblo.ley().centro.x, pueblo.ley().centro.y, (pueblo.caja.x1 - pueblo.caja.x0) / 2, 'pueblo'] : [l.x, l.y, CAMPO.radios[l.id] || 200])),
+    ];
+    return esperasCache;
+  }
+  // (🧨 Lo de la dinamita para la ley: de qué cartuchos alejarse, qué pared hay en el medio y la que tiran ellos.)
+  const ley = crearLey({ mano, cartuchos: () => cartuchos(), radioCartucho: CAMPO.dinamita.lastima, mechaCartucho: CAMPO.dinamita.mecha, paredEntre: (...a) => (pueblo ? pueblo.paredEntre(...a) : null),
+    tirarDinamita: (desde, meta, mecha) => dinamita.tirarDe(desde, meta, Math.max(0.3, mecha), 'ley'), L: CAMPO.ley, M: carretas.POR_METRO, PROF, galope: HORSES.criollo.sprintSpeed, S: CAMPO.segundosPorParte,
     pueblos: () => pueblos, partida: () => guardado(), g: () => gameState, yo: () => yo,
     buscar: (desde, meta) => caminoDelCaballo(desde, meta),
     puede: (sobre, x, y) => { if (x < 0 || y < 0 || x > ANCHO || y > ALTO || chocaCon(x, y)) return null; const p = relieve.moverse(sobre, x, y, (a, b) => red.cerca(a, b, 70)); return p.ok ? p : null; },
@@ -317,9 +396,26 @@ export function createCampoScene(services) {
     Gd: CAMPO.carretas.guardias, james: () => dondeEstaJames(), decir: (t, v) => decir(t, v), TC, audio, subirFama,
     soltar: (...a) => asalto.escopeteros.soltar(...a), alcanceDe: (arma) => asalto.escopeteros.alcanceDe(arma), hoy: () => (gameState.tiempo || { dia: 0 }).dia,
     // (👣 Etapa 5: en el agua y en la piedra —arriba de lo alto— no quedan huellas.)
-    corta: (x, y) => (relieve.sueloEn(x, y).agua ? 'agua' : yo.sobre ? 'piedra' : null),
+    // (🏘️ Y en el pueblo, donde se mezclan con las de todos: world/marcas.js.)
+    corta: (x, y) => (pueblo && pueblo.dentroDe(x, y) ? 'pueblo' : relieve.sueloEn(x, y).agua ? 'agua' : yo.sobre ? 'piedra' : null),
     // (🪖 Etapa 6: por los caminos de carretas recorren los soldados.)
     caminos: () => relieve.caminos.map((c) => c.pts),
+    // (🎯 Etapa 7: los cazarrecompensas; `esperas`: el agua y los lugares adonde vas seguido —donde te esperan los Dade—.)
+    Z: CAMPO.cazadores, esperas: () => esperasDelCampo(),
+    // (🪨 Los que te esperan a pie: dónde puede pararse una persona —como los bandidos—, las piedras, troncos y matas
+    // donde se esconden, y si una piedra corta tu línea hasta ellos.)
+    pisa: (x, y) => { const yy = y - 7; if (x < 0 || yy < 0 || x > ANCHO || yy > ALTO || chocaCon(x, yy, true)) return false; const p = relieve.moverse(null, x, yy, (a, b) => red.cerca(a, b, 70)); return p.ok && !p.sobre; },
+    // (🏘️ En el pueblo, también las esquinas de los edificios y las puntas de los palenques.)
+    reparos: (x0, y0, x1, y1) => [...obstaculosCerca(x0, y0, x1, y1).filter((ob) => (COBERTURA[ob.tipo] || ob.tipo === 'arbusto') && !ob.golpeado),
+      ...(pueblo ? pueblo.reparos(x0, y0, x1, y1) : [])],
+    // (🏘️ Etapa 8: los alguaciles a pie en el pueblo, y dónde te esperan los cazadores adentro: world/pueblo.js.)
+    guardiaDelPueblo: () => (pueblo ? pueblo.ley() : null), emboscadasDelPueblo: () => (pueblo ? pueblo.emboscadas() : []),
+    // (🍺 La gente del pueblo a la vista: la ley no tira si hay uno en el medio.)
+    // (🔫 Los que pelean, no: los maneja la ley, y su lugar de acá quedó viejo —la silla—; el cantinero no tiraba nunca.)
+    gente: () => (vecinos ? vecinos.vecinos.filter((v) => v.estado !== 'adentro' && v.estado !== 'muerto' && v.estado !== 'caido' && v.estado !== 'pelea') : []),
+    // (🧨 Para saber si hay civiles en la sala: todos los vivos, también los tirados en el piso.)
+    civilesEn: () => (vecinos ? vecinos.vecinos.filter((v) => v.estado !== 'adentro' && v.estado !== 'muerto' && v.estado !== 'pelea') : []),
+    tapa: (J, x, y) => !!piedraEnElTiro(J.x, J.pecho, x, y, { alto: !J.aPie, sx: J.x, sy: J.pecho, largo: Math.hypot(x - J.x, y - J.pecho) }),
     // (🏜️ Y también por el campo: los lugares que no son pueblos, los campamentos, los vados y las orillas del agua
     // —donde bebe la caza— *(Santi: "como jugador pocas veces paso por caminos")*.)
     lugaresDelCampo: () => [
@@ -333,14 +429,59 @@ export function createCampoScene(services) {
     nombreDe: (id) => ((pueblos.find((p) => p.puebloId === id) || {}).nombre || id).toLowerCase()
       .replace(/(^|\s)(\S)/g, (t, a, b) => a + b.toUpperCase()).replace(/ (De|Del|La|Las|Los|El|Y) /g, (t) => t.toLowerCase()),
     comoVa: () => { const modo = comoVoy(); return { oculto: !!(yo.aPie && yo.arbusto), agachado: modo === 'agachado' || modo === 'agachadoQuieto', galope: !yo.aPie && !!yo.galope }; } });
+  // (📟 El pueblo dibuja el cable cortado según la ley.)
+  if (pueblo) pueblo.cortado = () => ley.cableCortado();
+  // (⚖️ Y tu cartel en la oficina del sheriff, según tu recompensa.)
+  if (pueblo) pueblo.recompensa = () => gameState.bounty || 0;
+
+  /**
+   * 🚶 LA GENTE DEL PUEBLO (2026-12-02, etapa 2: world/vecinos.js, CAMPO.pueblo.gente): sus horas, los tiros, tu caballo,
+   * el arma en la mano; el que vio algo corre al sheriff.
+   */
+  const vecinos = pueblo ? crearVecinos({ C: CAMPO.pueblo, pueblo, PROF, M: carretas.POR_METRO, K: CAMPO.carretas.guardias.columna,
+    g: () => gameState, estado: () => estado, yo: () => yo, mira: () => mouseEnElMundo(), ley, matar: CAMPO.carretas.asalto.cuentas.matar,
+    cartuchos: () => cartuchos(), radioCartucho: CAMPO.dinamita.lastima,
+    // (🧨 2026-12-04: los cartuchos prendidos en una mano —el tuyo, el del alguacil del cerco—: a los civiles los
+    // asustan —un civil no se queda a ver qué haces con él—. Los que pelean, no: ésos te tiran.)
+    enMano: () => [...(dinamita.encendida ? [{ x: yo.x, y: yo.y + 7 }] : []), ...(CAMPO.ley.activa ? ley.enMano() : [])],
+    decir: (t, v) => decir(t, v), audio, TC }) : null;
+  // 👣 Las huellas de todos (etapa 3 del pueblo): world/marcas.js. Las calles del pueblo ya vienen pisadas.
+  const marcas = CAMPO.marcas.activa ? crearMarcas({ H: CAMPO.marcas, M: carretas.POR_METRO, PROF, S: CAMPO.segundosPorParte,
+    // (🍺 Ni en el piso de madera de la cantina.)
+    noDeja: (x, y, tipo) => { if (pueblo && pueblo.salaDe(x, y)) return true; const s = relieve.sueloEn(x, y); return !!s.agua || (tipo === 'surco' && !!s.camino); } }) : null;
+  if (marcas && pueblo) marcas.sembrar(pueblo.calles());
+  /** 👣 Cada cuadro, lo que anda deja sus marcas: la gente a pie, botas; los caballos, herraduras; las carretas, surcos. */
+  function pisarTodos(dt) {
+    marcas.actualizar(dt, yo);
+    // (Tú y tu caballo, sólo adentro del pueblo: afuera, tus huellas las guarda la ley —world/ley.js—.)
+    if (pueblo && pueblo.dentroDe(yo.x, yo.y)) marcas.pisar(yo, yo.aPie ? 'bota' : 'herradura');
+    if (pueblo && caballo && yo.aPie && pueblo.dentroDe(caballo.x, caballo.y)) marcas.pisar(caballo, 'herradura');
+    if (vecinos) {
+      for (const o of vecinos.vecinos) marcas.pisar(o, 'bota');
+      for (const j of vecinos.jinetes) { marcas.pisar(j, j.montado ? 'herradura' : 'bota'); if (j.caballo) marcas.pisar(j.caballo, 'herradura'); }
+      if (vecinos.descargador) marcas.pisar(vecinos.descargador, 'bota');
+    }
+    if (CAMPO.ley.activa) {
+      if (ley.guardia) for (const m of ley.guardia.hombres) marcas.pisar(m, 'bota');
+      for (const m of ley.sueltos) marcas.pisar(m, 'bota');
+      for (const v of Object.values(ley.vivos)) for (const j of v.jinetes) marcas.pisar(j, 'herradura');
+    }
+    if (CAMPO.carretas.activa) for (const c of carretas.activas) marcas.pisar(c, 'surco');
+    if (CAMPO.acampados.activa) for (const a of acampados.activos()) for (const p of a.gente) marcas.pisar(p, p.aCaballo && p.camina ? 'herradura' : 'bota');
+    if (CAMPO.caza.activa) for (const a of fauna.visibles()) if (a.vivo) marcas.pisar(a, 'pezuna');
+  }
 
   /** 🧨 La dinamita (world/dinamitaCampo.js, CAMPO.dinamita): el daño lo reparte `explotar`. */
   /** 🧨 Los pedazos de lo que rompe la dinamita (world/restosCampo.js). */
   const restosRotos = crearRestos({ D: CAMPO.dinamita.restos });
-  const dinamita = crearDinamitaCampo({ D: CAMPO.dinamita, PROF, audio, normalEnElCamino: (...a) => normalEnElCamino(...a), explotar: (x, y) => explotar(x, y) });
+  const dinamita = crearDinamitaCampo({ D: CAMPO.dinamita, PROF, audio, normalEnElCamino: (...a) => normalEnElCamino(...a), explotar: (x, y, de) => explotar(x, y, de),
+    paredEnElCamino: (...a) => (pueblo ? pueblo.paredEntre(...a) : null) });
+  /** 🧨 Los cartuchos a la vista —en el suelo y los que vuelan, donde van a caer—: de ésos se alejan los del pueblo. */
+  // (`de`: null si es tuyo; `x0, y0`: de dónde salió; `aLaVista`: si lo prendiste de pie —ver world/huida.js—.)
+  const cartuchos = () => [...dinamita.enElSuelo, ...dinamita.vuelan.map((v) => ({ x: v.x1, y: v.y1, mecha: v.mecha, de: v.de, x0: v.x0, y0: v.y0, aLaVista: v.aLaVista }))];
 
   /** ⛺ Los campamentos de paso (world/acampados.js, CAMPO.acampados): los buscadores de oro, por ahora. */
-  const acampados = crearAcampados({ C: CAMPO.acampados, matar: CAMPO.carretas.asalto.cuentas.matar, K: CAMPO.carretas.guardias.columna,
+  const acampados = crearAcampados({ mano, cartuchos: () => cartuchos(), radioCartucho: CAMPO.dinamita.lastima, C: CAMPO.acampados, matar: CAMPO.carretas.asalto.cuentas.matar, K: CAMPO.carretas.guardias.columna,
     M: carretas.POR_METRO, PROF, deX, deY, g: () => gameState, estado: () => estado, yo: () => yo, decir: (t, v) => decir(t, v), menu, TC, audio,
     subirFama, darAgua: () => { estado.aguante = 1; yo.reventado = false; },
     // (Por dónde pueden escapar: sin piedra, en el llano y dentro de la región. 🔁 Van a pie: a las matas se meten, como
@@ -357,7 +498,7 @@ export function createCampoScene(services) {
       audio.play('cover');
     },
     // (🔁 Juez: lo mismo que bloquea esperar —un asalto, una carreta defendiéndose, carnear— y no con una pelea.)
-    puedePasarParte: () => !espera && !carneo && !dinamita.encendida && !dinamita.vuelan.length && !dinamita.enElSuelo.length && !(CAMPO.carretas.activa && (asalto.ahora || Object.keys(asalto.defensas).length))
+    puedePasarParte: () => !espera && !carneo && !dinamita.encendida && !dinamita.vuelan.length && !dinamita.enElSuelo.length && !dinamita.pendientes.length && !(CAMPO.carretas.activa && (asalto.ahora || Object.keys(asalto.defensas).length))
       && !(acampados && acampados.peleando()),
     tapa: (J, x, y) => !!piedraEnElTiro(J.x, J.pecho, x, y, { alto: !J.aPie, sx: J.x, sy: J.pecho, largo: Math.hypot(x - J.x, y - J.pecho) }),
     // (🦌 Los cazadores: lo que vale cada cuero, y la caza de hoy cerca de ellos, que queda marcada en el mapa hasta mañana.)
@@ -378,7 +519,7 @@ export function createCampoScene(services) {
       mueve: yo.vel > 0, agachado: modo === 'agachado' || modo === 'agachadoQuieto', montado: !yo.aPie, cubre: (x, y) => cubiertoDe(x, y) }; },
     vistaDeNoche: CAMPO.caza.sentidos.noche,
     // (🧨 La dinamita del salteador: vuela y explota como la tuya. `gastado`: lo que ardió la mecha en su mano.)
-    tirarDinamita: (desde, meta, gastado) => dinamita.tirarDe(desde, meta, Math.max(0.3, CAMPO.dinamita.mecha - gastado)),
+    tirarDinamita: (desde, meta, gastado) => dinamita.tirarDe(desde, meta, Math.max(0.3, CAMPO.dinamita.mecha - gastado), 'bandido'),
     // (🏴 La que le encuentras en el bolsillo: si te cabe.)
     darDinamita: () => { const cd = gameState.campo; if (cd.dinamita == null) cd.dinamita = CAMPO.dinamita.lleva; if (cd.dinamita >= CAMPO.dinamita.max) return false; cd.dinamita += 1; return true; },
     bultosMax: CAMPO.carretas.asalto.bultosMax });
@@ -410,9 +551,10 @@ export function createCampoScene(services) {
     const suelo = yo.y - yo.alto;
     if (!yo.aPie) {
       const sx = yo.x + (yo.asiento ? yo.asiento.dx : 0), sy = suelo + (yo.asiento ? yo.asiento.dy : -10.5);
-      return { x: yo.x, y: suelo, pecho: sy - K.montado * M, agachado: false, aPie: false, columna: columnaMontado(sx, sy, G.columna, M) };
+      // (🐛 *juez de código*: `caido`, para que a quemarropa no te sigan pegando y tirando estando en el suelo.)
+      return { x: yo.x, y: suelo, pecho: sy - K.montado * M, agachado: false, aPie: false, caido: !!yo.caido, columna: columnaMontado(sx, sy, G.columna, M) };
     }
-    return { x: yo.x, y: suelo, pecho: suelo - (agachado ? K.agachado : K.pecho) * M, agachado, aPie: true,
+    return { x: yo.x, y: suelo, pecho: suelo - (agachado ? K.agachado : K.pecho) * M, agachado, aPie: true, caido: !!yo.caido,
       columna: columnaDe(yo.x, suelo, agachado ? 'agachado' : 'pie', G.columna, M) };
   }
 
@@ -423,6 +565,18 @@ export function createCampoScene(services) {
    */
   // (🛡️ `desde`: los pies del que tiró —{ x, y }—. Si estás pegado a algo del lado de él, la bala queda ahí. Si te pega,
   // queda anotado de dónde vino, para la marca del borde de la pantalla —ver `dibujarDeDonde`—.)
+  /**
+   * 🩹 LA VIDA QUE VUELVE *(Santi, 2026-12-04: "después de esperar un ratito sin que te peguen y sin moverte tanto suba
+   * la vida a 30")*: `yo.calma`, los segundos quieto sin que te peguen; pasada la espera, sube hasta `hasta`. Números en
+   * CAMPO.carretas.guardias.james.repone.
+   */
+  function reponerVida(dt) {
+    const R = CAMPO.carretas.guardias.james.repone;
+    if (!R || yo.caido || yo.vida <= 0) return;
+    if (yo.vel > R.quieto) { yo.calma = 0; return; }
+    yo.calma = (yo.calma || 0) + dt;
+    if (yo.calma >= R.espera && yo.vida < R.hasta) yo.vida = Math.min(R.hasta, yo.vida + R.porSeg * dt);
+  }
   function herirJames(puntos, perdigon, desde = null) {
     if (yo.caido) return;
     if (desde && cubiertoDe(desde.x, desde.y)) { audio.play('hitWall'); return; }
@@ -430,14 +584,16 @@ export function createCampoScene(services) {
     if (yo.invuln > 0 && !(perdigon && perdigon === yo.perdigon)) return;
     if (yo.invuln <= 0) yo.invuln = CAMPO.carretas.guardias.james.invulnerable;
     yo.perdigon = perdigon;
-    yo.vida -= puntos;
+    yo.vida -= puntos; yo.calma = 0;
     audio.play('playerHurt');
     if (yo.vida > 0) return;
     yo.vida = 0;
     yo.caido = { t: CAMPO.carretas.guardias.james.caido };
     // (A caballo, caes al suelo: el caballo queda ahí, ensillado.)
     if (!yo.aPie) { caballo = { x: yo.x, y: yo.y, rumbo: yo.rumbo, pose: yo.pose, sobre: yo.sobre, alto: yo.alto }; yo.aPie = true; yo.vel = 0; yo.y += CAMPO.aPie.bajaAdelante; yo.mira = Math.PI / 2; }
-    decir(TC.carreta.caiste, 3);
+    // (💀 Si hay cerca uno que te quiere muerto, lo dice: va a rematarte.)
+    const remata = CAMPO.ley.activa ? ley.remata() : null;
+    decir(remata ? TC.cazadores.teRemata(remata) : TC.carreta.caiste, 3);
   }
 
   // ── Las piedras y las matas: por celda, siempre las mismas ──
@@ -451,6 +607,7 @@ export function createCampoScene(services) {
     for (let i = 0; i < n; i++) {
       const x = (cx + hash(cx, cy, i * 2 + 1)) * O.celda, y = (cy + hash(cx, cy, i * 2 + 2)) * O.celda;
       if (LUGARES.some((l) => Math.hypot(l.x - x, (l.y - y) / PROF) < O.lejosDeLugares)) continue;
+      if (pueblo && pueblo.dentroDe(x, y, CAMPO.pueblo.sinPiedras)) continue;   // (🏘️ ni en el pueblo)
       // (🔁 Tampoco donde para un campamento de paso: salía un algarrobo encima de la carreta de los colonos.)
       if (paradasDeCampamentos().some((l) => Math.hypot(l.x - x, (l.y - y) / PROF) < O.lejosDeCampamentos)) continue;
       if (red.cerca(x, y, O.lejosDeVias)) continue;
@@ -521,16 +678,39 @@ export function createCampoScene(services) {
       .filter((ob) => COBERTURA[ob.tipo] && !ob.golpeado);
     // ⛺ (Las carpas de los campamentos de paso también: las tuyas y las de ellos.)
     const carpas = CAMPO.acampados.activa && acampados.carpasCerca(Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1));
-    if (!rocas.length && !carpas) return null;
+    // 🏘️ (Las paredes del pueblo, si el tiro pasa por ahí: world/pueblo.js.)
+    const PC = pueblo && pueblo.caja, G = 40;
+    const porElPueblo = PC && Math.max(x0, x1) > PC.x0 - G && Math.min(x0, x1) < PC.x1 + G && Math.max(y0, y1) > PC.y0 - G && Math.min(y0, y1) < PC.y1 + G;
+    // 🛢️ (Las cosas de la calle del pueblo: barriles, cajas, bebederos, carretas.)
+    const cosasPueblo = porElPueblo && pueblo.tapasCerca(Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1));
+    if (!rocas.length && !carpas && !porElPueblo) return null;
+    const pechoBala = (b.alto ? CAMPO.acampados.pelea.pechoMontado : CAMPO.acampados.pelea.pecho) * carretas.POR_METRO;
     const pasos = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.5));
     for (let i = 1; i <= pasos; i++) {
       const x = x0 + ((x1 - x0) * i) / pasos, y = y0 + ((y1 - y0) * i) / pasos;
       // (Desde arriba de un caballo pasa por encima de las bajas; las normales la paran igual.)
       const alto = b.alto && Math.hypot(x - b.sx, y - b.sy) < CAMPO.balaEnPiedra.altoPasa * b.largo;
       for (const ob of rocas) if (!(alto && COBERTURA[ob.tipo] === 'baja') && piedraEn(ob, x, y)) return { x, y };
+      // (La pared la para a cualquier altura: se mira el suelo debajo de la bala, que va a la altura del pecho.)
+      if (porElPueblo && pueblo.bala(x, y + pechoBala)) return { x, y };
       if (alto) continue;
       // (La bala va a la altura del pecho: a pie, `pecho`; desde arriba de un caballo, más.)
       if (carpas && acampados.carpaEn(carpas, x, y, (b.alto ? CAMPO.acampados.pelea.pechoMontado : CAMPO.acampados.pelea.pecho) * carretas.POR_METRO)) return { x, y };
+      const cosa = cosasPueblo && pueblo.tapaEn(cosasPueblo, x, y, pechoBala);
+      // 🎯 (Si apuntaste justo a una —un barril, una caja—, al llegar adonde ibas le pega: la bala baja hasta ahí.)
+      if (!cosa && porElPueblo && b.vx != null && b.meta && Math.hypot(x - b.sx, y - b.sy) >= b.largo) {
+        const [mx, my] = b.meta, apuntada = pueblo.tapaDibujoEn(mx, my);
+        if (apuntada) {
+          if (pueblo.balazo(apuntada, mx, my) === 'explota') dinamita.estallarEn(apuntada.x, apuntada.y, CAMPO.pueblo.cosas.polvora.demora);
+          return { x: mx, y: my };
+        }
+      }
+      if (cosa) {
+        // (Sólo un tiro de verdad —lleva velocidad—, no las preguntas de "¿te ve?" de la ley y los bandidos.)
+        // (🐛 Juez: si el barril lo reventó la bala de otro —`otro`—, la explosión no es tuya.)
+        if (b.vx != null && pueblo.balazo(cosa, x, y) === 'explota') dinamita.estallarEn(cosa.x, cosa.y, CAMPO.pueblo.cosas.polvora.demora, b.otro ? 'ley' : null);
+        return { x, y };
+      }
     }
     return null;
   }
@@ -541,23 +721,36 @@ export function createCampoScene(services) {
    * camino de la bala, hay una cobertura baja: 'entero' si está agachado y bien pegado (no le pega ninguna), 'piernas'
    * si no (la que iba a las piernas pega en ella). Si no hay, null. Vale igual para todos.
    */
+  // (🛢️ `ultimaBaja`: la cosa del pueblo —un barril— que tapó en la última pregunta; ver `reventarBaja`.)
+  let ultimaBaja = null;
   function bajaDelante(sx, sy, col) {
+    ultimaBaja = null;
     if (!col || col.pies == null || col.postura === 'sentado') return null;
     const K = CAMPO.coberturaBaja, px = col.x, py = col.pies;
     const d = Math.hypot(px - sx, (py - sy) / PROF) || 1, ux = (px - sx) / d, uy = (py - sy) / d;
     const bajas = obstaculosCerca(px - K.pegado - 20, py - K.pegado - 20, px + K.pegado + 20, py + K.pegado + 20)
       .filter((ob) => COBERTURA[ob.tipo] === 'baja' && !ob.golpeado);
-    const extra = CAMPO.acampados.activa ? acampados.bajasCerca(px, py, K.pegado + 20) : [];
+    const delPueblo = pueblo ? pueblo.bajasCerca(px, py, K.pegado + 20) : [];
+    const extra = [...(CAMPO.acampados.activa ? acampados.bajasCerca(px, py, K.pegado + 20) : []), ...delPueblo];
     if (!bajas.length && !extra.length) return null;
     for (let k = 2; k <= K.pegado; k += 1.5) {
       const x = px - ux * k, y = py - uy * k;
       const en = bajas.some((ob) => { const r = A.obstaculoRadios[ob.tipo] ?? A.obstaculoRadio, ex = (ob.x - x) / r, ey = (ob.y - y) / (r * 0.5 + 1); return ex * ex + ey * ey < 1; })
-        || extra.some((o) => { const ex = (o.x - x) / o.r, ey = (o.y - y) / (o.r * 0.5 + 1); return ex * ex + ey * ey < 1; });
+        || extra.some((o) => { const ex = (o.x - x) / o.r, ey = (o.y - y) / (o.hh ?? o.r * 0.5 + 1); const d = ex * ex + ey * ey < 1; if (d && delPueblo.includes(o)) ultimaBaja = o; return d; });   // (🍺 la barra: larga y angosta)
       if (en) return col.postura === 'agachado' && k <= K.pegadoEntero ? 'entero' : 'piernas';
     }
     return null;
   }
 
+  /**
+   * 🛢️ La bala pegó en la cobertura baja de la última pregunta: si era un barril de pólvora, revienta. `de`: de quién
+   * es la explosión —null, tuya—. *(Santi, 2026-12-04: las balas que revientan barriles, "la de todos".)* Antes
+   * sólo reventaba el barril al que le apuntabas o el que cruzaba la bala; el que tapaba a alguien, no.
+   */
+  function reventarBaja(de) {
+    const t = ultimaBaja; ultimaBaja = null;
+    if (t && pueblo && pueblo.balazo(t, t.x, t.y) === 'explota') dinamita.estallarEn(t.x, t.y, CAMPO.pueblo.cosas.polvora.demora, de);
+  }
   /** 🧨 Si (x, y) cae en una cobertura normal (mojón, algarrobo, carpa, carreta): lo que para la dinamita tirada a pie. */
   // (🔁 Juez: `excepto`, el id de una carreta que no cuenta —la del conductor o el escopetero sentados en ella: su
   // propia carreta no los tapa de una explosión de afuera—.)
@@ -575,6 +768,7 @@ export function createCampoScene(services) {
       if (ex * ex + ey * ey < 1) return true;
     }
     if (CAMPO.acampados.activa && acampados.choca(x, y, null, true)) return true;
+    if (pueblo && pueblo.normalEn(x, y)) return true;   // (🛢️ la carreta estacionada del pueblo)
     const c = CAMPO.carretas.activa ? carretas.choca(x, y, true) : null;
     return !!c && c.id !== excepto;
   }
@@ -595,6 +789,15 @@ export function createCampoScene(services) {
   function danioDeExplosion(x, y, px, py, agachado, excepto = null) {
     const D = CAMPO.dinamita, d = Math.hypot(px - x, (py - y) / PROF);
     if (d >= D.lastima) return 0;
+    // 🧱 (2026-12-03) La pared del pueblo la para: la de adentro no lastima afuera, ni al revés —por la puerta o la
+    // ventana, sí—. Vale igual para todos.
+    if (pueblo && pueblo.paredEntre(x, y, px, py) !== null) return 0;
+    // 🧱 (2026-12-04, Santi: "que la carreta lo tape".) Una carreta en el medio, también —la que está justo donde cae, o
+    // el que está arriba de ella, no—. Vale igual para todos.
+    if (CAMPO.carretas.activa) {
+      const EC = asalto.escopeteros;
+      if (carretas.activas.some((c) => !EC.enCaja(c, x, y) && !EC.enCaja(c, px, py) && EC.cajaEntre(c, x, y, px, py))) return 0;
+    }
     // (🔁 Juez: la que cae encima de un mojón o de un algarrobo —tirada a caballo— no queda tapada por él: esa
     // cobertura no está en el medio. Antes no lastimaba a nadie.)
     const n = Math.max(1, Math.ceil(d / 2)), normales = coberturasEn(x, y, px, py, 'normal').filter((ob) => !adentro(ob, x, y));
@@ -608,7 +811,9 @@ export function createCampoScene(services) {
     const o = ovaloDe(ob), r = o.r, ex = (o.cx - x) / o.rx, ey = (ob.y - y) / (r * 0.5 + 1);
     return ex * ex + ey * ey < 1;
   }
-  function explotar(x, y) {
+  // (🧨 `de`: quién la tiró —null: tú—. La de la ley o la de un bandido: los muertos no te los cobran.)
+  function explotar(x, y, de = null) {
+    const deJames = !de;
     const danio = (px, py, agachado, excepto = null) => danioDeExplosion(x, y, px, py, agachado, excepto);
     // (Tú: a pie, desde tus pies; a caballo, igual —el caballo no te tapa—.)
     // (Primero lo que rompe —carpas, barriles, cajas, carretas: lo de la gente, no lo natural—; así lo que voló ya no
@@ -616,11 +821,19 @@ export function createCampoScene(services) {
     const D = CAMPO.dinamita;
     if (CAMPO.acampados.activa) restosRotos.dejar(acampados.romper(x, y, D.rompe));
     if (CAMPO.carretas.activa) asalto.romper(x, y, D.rompe);
+    // 🛢️ (Las cosas de la calle del pueblo; el barril de pólvora que alcanzó, estalla también un rato después.)
+    if (pueblo) {
+      const P = pueblo.romper(x, y, D.rompe, D.mata);
+      restosRotos.dejar(P.pedazos);
+      for (const e of P.explotan) dinamita.estallarEn(e.x, e.y, CAMPO.pueblo.cosas.polvora.cadena, de);
+    }
     const tuyo = danio(yo.x, yo.y + 7, !!(yo.aPie && yo.agachado));
     if (tuyo > 0) { yo.invuln = 0; herirJames(tuyo, null); }
     if (CAMPO.acampados.activa) { acampados.explosion(x, y, danio); acampados.oirTiro(x, y); }
     if (CAMPO.carretas.activa) { asalto.explosion(x, y, danio); asalto.oirTiro(x, y); }
-    if (CAMPO.ley.activa) { ley.explosion(x, y, danio); ley.oirTiro(x, y, { dinamita: true }); }
+    if (CAMPO.ley.activa) { ley.explosion(x, y, danio, deJames); ley.oirTiro(x, y, { dinamita: true }); }
+    // (🐛 Juez: tu cartucho también es tu primer tiro en la cantina —`deJames`—.)
+    if (vecinos) { vecinos.explosion(x, y, danio, deJames); vecinos.oirTiro(x, y, true, deJames); }   // (🚶 la gente del pueblo)
     if (CAMPO.caza.activa) {
       for (const a of fauna.activos) {
         if (a.muerto || a.vivo === false) continue;
@@ -639,7 +852,9 @@ export function createCampoScene(services) {
     if (!D.activa) return;
     if (cd.dinamita == null) cd.dinamita = D.lleva;
     if (input.wasPressed('KeyQ') && !dinamita.encendida && cd.dinamita > 0 && !carneo && !yo.caido && !menu.activo() && !mapaAbierto) {
-      if (dinamita.encender()) cd.dinamita -= 1;
+      // (🧨 2026-12-04, Santi: "si me ve de pie prendiéndola seguro que la esquiva": agachado —detrás de una
+      // cobertura— no se ve.)
+      if (dinamita.encender(!(yo.aPie && yo.agachado))) cd.dinamita -= 1;
     } else if (dinamita.encendida && input.mouse.rightPressed && !yo.caido) dinamita.tirar({ x: yo.x, y: yo.y + 7 }, mouseEnElMundo(), !!yo.aPie);
     dinamita.actualizar(dt, yo);
     restosRotos.actualizar(dt);
@@ -649,6 +864,9 @@ export function createCampoScene(services) {
 
   // (🌿 `aPie`: a pie, al arbusto te metés; ver arbustoEn.)
   function chocaCon(x, y, aPie = false) {
+    // 🏘️ (Las paredes, los cercos, el pozo y los palenques del pueblo: a pie, con la caja angosta; si no, la del caballo.)
+    if (pueblo) { const s = pueblo.choca(x, y + 7, aPie) || pueblo.cerradaEn(x, y + 7); if (s) return s; }
+    if (vecinos && vecinos.chocaCaballo(x, y + 7)) return { tipo: 'caballo', pueblo: true };   // (🐎 los caballos atados de los de paso)
     // 🛞 (La carreta choca igual que una piedra: montado te frena el golpe; a pie, no pasás.)
     if (CAMPO.carretas.activa && carretas.choca(x, y + 7)) return { tipo: 'carreta' };
     // ⛺ (Las carpas de los campamentos de paso, igual.)
@@ -670,6 +888,11 @@ export function createCampoScene(services) {
     medirVista();
     polvo.actualizar(dt, 0);
     senales.actualizar(dt);
+    // (🏠 `otros`: los pies de los de la ley, para el techo transparente si alguno está debajo —world/pueblo.js—.)
+    // (🔒 `deNoche`: la armería cierra —data/adentro.js, `soloDeDia`—.)
+    if (pueblo) pueblo.actualizar(dt, { x: yo.x, pies: yo.y + 7, dia: (gameState.tiempo || {}).dia, deNoche: !gameState.esDeDia,
+      otros: ley.guardia ? ley.guardia.hombres.map((m) => ({ x: m.x, pies: m.y })) : [] });   // (🏘️ las cosas de la calle)
+    if (vecinos) vecinos.actualizar(dt);   // (🚶 la gente del pueblo)
     for (const c of carteles) c.vida -= dt;
     carteles = carteles.filter((c) => c.vida > 0);
 
@@ -683,11 +906,21 @@ export function createCampoScene(services) {
     }
     if (input.wasPressed('KeyM')) { mapaAbierto = true; audio.play('cover'); return; }
 
+    /**
+     * 🧪 [9] RECOMPENSA $200 Y UN CAZARRECOMPENSAS TOMA TU CARTEL YA *(Santi: "un atajo para ponerme en 200 de
+     * recompensa automaticamente")*. Shift + [9]: los Dade (si no, el que toque: Eli Pruitt o los Dade).
+     * ⚠️ SACARLO antes de mostrar el juego, con los otros.
+     */
+    if (CAMPO.ley.activa && CAMPO.cazadores.activa && input.wasPressed('Digit9')) {
+      const quien = ley.probarCazador(input.isDown('ShiftLeft') || input.isDown('ShiftRight') ? 'dade' : null);
+      if (quien) decir(TC.cazadores.prueba(quien), 4.5);
+    }
     if (!carneo && input.wasPressed('KeyF')) bajarOSubir();
     // (⚖️ En el alto de los alguaciles, [H] es rendirte, como en el tren: preso, como caído.)
     if (CAMPO.ley.activa && ley.alto() && !yo.caido && input.wasPressed('KeyH')) { rendirseALaLey(); return; }
     if (!carneo && yo.aPie && !yo.caido && input.wasPressed('KeyH')) silbar();
     yo.invuln = Math.max(0, yo.invuln - dt);
+    reponerVida(dt);
     // 🩸 Caído: no te mueves; a los `caido` segundos, preso.
     if (yo.caido) {
       // (🔁 Santi: "cuando a James le explota en la mano también tiene que aparecer el humo". Caído, no se movía nada: el
@@ -699,6 +932,9 @@ export function createCampoScene(services) {
         const carga = estado.carga;
         carga.carne = []; carga.cueros = {}; carga.cuernos = 0; carga.comida = 0; carga.bultos = [];
         asalto.terminar();
+        // (💀 Con uno que te quiere muerto peleando cerca: te remata, y es el final —CAZARRECOMPENSAS.md—.)
+        const quien = CAMPO.ley.activa ? ley.remata() : null;
+        if (quien) { scenes.goTo('prision', { muerte: { quien } }); return; }
         gameState.stats.captures += 1;
         scenes.goTo('prision');
       }
@@ -713,8 +949,11 @@ export function createCampoScene(services) {
     moverCarretas(dt);
     if (CAMPO.acampados.activa) acampados.actualizar(dt);
     if (CAMPO.ley.activa) ley.actualizar(dt);
+    if (marcas) pisarTodos(dt);
     apuntar(dt);
     disparar(dt);
+    mano.tick(dt);
+    cuerpoACuerpo(dt);
     moverDinamita(dt);
     moverBalas(dt);
     pasarElTiempo(dt);
@@ -749,7 +988,8 @@ export function createCampoScene(services) {
   function porQueNoViajar() {
     if (yo.caido || carneo) return TC.viaje.ocupado;
     // (🧨 Con la mecha prendida o una por explotar, no.)
-    if (dinamita.encendida || dinamita.vuelan.length || dinamita.enElSuelo.length) return TC.viaje.ocupado;
+    // (🐛 Juez: y un barril de pólvora prendido, tampoco.)
+    if (dinamita.encendida || dinamita.vuelan.length || dinamita.enElSuelo.length || dinamita.pendientes.length) return TC.viaje.ocupado;
     if (yo.aPie) return TC.viaje.aPie;
     if (CAMPO.carretas.activa && (asalto.ahora || Object.keys(asalto.defensas).length)) return TC.viaje.asalto;
     // (🔁 Juez: con acampados tirándote, tampoco.)
@@ -1056,6 +1296,7 @@ export function createCampoScene(services) {
         out.push(t.forma === 'carreta' ? { x: t.x + 2, y: t.y, r: 28 } : t.forma === 'baja' ? { x: t.x, y: t.y, r: t.r } : { x: t.x, y: t.y, r: 30 });
       }
     }
+    if (pueblo) out.push(...pueblo.coberturas(x, y, lejos));   // (🛢️ las cosas de la calle)
     return out;
   }
   /** La cobertura más cerca de tus pies, si está a menos de `alcance` metros de su borde: { x, y, r, nx, ny }, o null. */
@@ -1093,6 +1334,12 @@ export function createCampoScene(services) {
     return (vx / d) * -c.nx + (vy / d) * -c.ny > Math.cos(CAMPO.cubrirse.cubre);
   }
 
+  /**
+   * 🏘️ Si lo que se pisa es un golpe (una piedra, una carreta: te frena de un saque) o no. Lo del pueblo —paredes,
+   * cercos, palenques— no: contra eso te deslizas, a pie y a caballo, para que andar por las calles no sea pegarse.
+   */
+  const golpea = (c) => !!c && !c.pueblo;
+
   /** Pisar un lugar nuevo (montado o a pie): lo alto, el agua, las cosas con que se choca y el borde de la región. */
   function pisar(nx, ny, dt) {
     // Lo alto no se cruza: se sube y se baja por las subidas; el agua, por los vados.
@@ -1100,7 +1347,7 @@ export function createCampoScene(services) {
     if (!paso.ok) {
       yo.vel *= 0.2;
       decir(TC.noSePasa[paso.motivo] || TC.noSePasa.barranca, 1.6);
-    } else if (!yo.aPie && yo.vel > 20 && !paso.sobre && chocaYo(nx, ny)) {
+    } else if (!yo.aPie && yo.vel > 20 && !paso.sobre && golpea(chocaYo(nx, ny))) {
       yo.choque = 0.35;
       audio.play('hitWall');
     } else if (!paso.sobre && chocaYo(nx, ny, yo.aPie) && !chocaYo(yo.x, yo.y, yo.aPie)) {
@@ -1115,7 +1362,8 @@ export function createCampoScene(services) {
         const c = Math.cos(giro), s = Math.sin(giro), gx = (mx * c - my * s) * c, gy = (mx * s + my * c) * c;
         if (puede(yo.x + gx, yo.y + gy * PROF)) { yo.x += gx; yo.y += gy * PROF; salio = true; break; }
       }
-      if (!salio) yo.vel = 0;
+      // (🏘️ De frente contra una pared del pueblo, a galope: el golpe, pero sin rebotar.)
+      if (!salio) { if (!yo.aPie && yo.vel > CAMPO.aPie.bajarHasta * 4) { yo.choque = 0.2; audio.play('hitWall'); } yo.vel = 0; }
     } else {
       if (paso.sobre !== yo.sobre) decir(paso.sobre ? TC.subiste(paso.sobre.nombre) : TC.bajaste, 1.8);
       yo.sobre = paso.sobre; yo.x = nx; yo.y = ny;
@@ -1243,6 +1491,8 @@ export function createCampoScene(services) {
     if (CAMPO.carretas.activa) asalto.oirTiro(yo.x, yo.y);
     if (CAMPO.acampados.activa) acampados.oirTiro(yo.x, yo.y);   // (⛺ los acampados se paran a mirar, o escapan)
     if (CAMPO.ley.activa) ley.oirTiro(yo.x, yo.y);   // (⚖️ en el alto, tirar es pelear)
+    // (🐛 Juez: con los pies —`oirTiro` mira en qué sala estás por los pies—, y avisando que el tiro es tuyo.)
+    if (vecinos) vecinos.oirTiro(yo.x, yo.y + 7, false, true);   // (🚶 la gente del pueblo corre)
     // (El tiro sale en el momento: el brazo se levanta de golpe y queda arriba un rato.)
     yo.empuna = 1; yo.trasTiro = CAMPO.apuntar.queda; yo.fogonazo = 0.08;
     audio.play(arma.perdigones ? 'escopetazo' : arma.id === 'winchester' ? 'rifleGuardia' : 'playerShot');
@@ -1266,12 +1516,86 @@ export function createCampoScene(services) {
   }
 
   /**
+   * 🔪 EL CUERPO A CUERPO, EL DEL TREN (2026-12-03) *(Santi: "hacé el ataque cuerpo a cuerpo tal cual está en el tren, con
+   * el cuchillo y el culatazo y sus funciones y todo eso")*: la ruedita del mouse, a pie. Lo que tienes para pegar es lo
+   * del tren (`gameState.melee`, data/melee.js: la culata, o el cuchillo si lo compraste), con sus tiempos: el brazo
+   * arranca ya y el golpe cuenta a los `impacto` segundos, cuando el dibujo pega (con el arma larga, `armaLarga`). Las
+   * reglas son las de systems/melee.js:
+   *  - al civil (no pelea, como un pasajero): el cuchillo lo mata, callado; la culata lo deja desmayado;
+   *  - por la espalda a uno que no te está peleando, al dormido y al indefenso (desmayado o con las manos arriba): el
+   *    cuchillo lo mata sin un tiro; la culata lo desmaya `CONFIG.melee.noqueoDuracion` segundos —y al despertar da la
+   *    alarma—;
+   *  - de frente, el forcejeo: el daño del arma (`damage`, en tiros de los de antes) y lo deja aturdido un momento.
+   * A quién: el más cerca a `CONFIG.melee.range` y dentro del arco del golpe, hacia la mira; los que pelean, primero.
+   */
+  function cuerpoACuerpo(dt) {
+    yo.manoEspera = Math.max(0, (yo.manoEspera || 0) - dt);
+    if (yo.mano) {
+      yo.mano.t += dt;
+      if (yo.caido || !yo.aPie) yo.mano = null;
+      else {
+        if (yo.mano.pendiente && yo.mano.t >= yo.mano.impacto) { yo.mano.pendiente = false; pegarConLaMano(yo.mano); }
+        if (yo.mano && yo.mano.t >= yo.mano.dura) yo.mano = null;
+      }
+    }
+    if (!input.wheelMoved() || yo.manoEspera > 0 || carneo || yo.caido) return;
+    if (!yo.aPie) { decir(TC.mano.bajate, 2); return; }
+    const mel = meleeActual(gameState), larga = arma.id === 'winchester' || arma.id === 'escopeta';
+    const t = larga && mel.armaLarga ? { ...mel, ...mel.armaLarga } : mel;
+    yo.manoEspera = mel.cooldown;
+    audio.play('swing');
+    // (Sin animación —el hacha—, pega en el acto, como en el tren.)
+    yo.mano = { t: 0, pendiente: true, mel, impacto: t.impacto || 0, dura: t.impacto ? t.golpeDura : 0, aturde: t.stagger || CONFIG.melee.stagger };
+  }
+  const difAng = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+  /** 🔪 Un culatazo con su animación que, al pegar, hace `alPegar` (el del que tiene las manos arriba). */
+  function culatazoA(alPegar) {
+    const mel = MELEE.culata, larga = arma.id === 'winchester' || arma.id === 'escopeta';
+    const t = larga ? { ...mel, ...mel.armaLarga } : mel;
+    audio.play('swing');
+    yo.mano = { t: 0, pendiente: true, mel, impacto: t.impacto, dura: t.golpeDura, aturde: 0, alPegar };
+  }
+  /** 🔪 El golpe, en el cuadro del impacto. */
+  function pegarConLaMano(g) {
+    if (g.alPegar) { g.alPegar(); return; }
+    const Mc = CONFIG.melee, Me = carretas.POR_METRO, mel = g.mel, pies = yo.y + 7, alcance = Mc.range / Me, m = mouseEnElMundo();
+    // (Desde tu pecho —13 sobre los pies— hacia la mira, que va sobre el cuerpo del otro: queda la dirección por el suelo.)
+    const hacia = Math.atan2((m.y - (pies - 13)) / PROF, m.x - yo.x);
+    const lista = [
+      ...(vecinos ? vecinos.aMano(yo.x, pies, alcance) : []),
+      ...(CAMPO.acampados.activa ? acampados.aMano(yo.x, pies, alcance) : []),
+      ...(CAMPO.ley.activa ? ley.aMano(yo.x, pies, alcance) : []),
+      ...(CAMPO.carretas.activa ? asalto.aMano(yo.x, pies, alcance) : []),
+    ];
+    let b = null, mejor = Infinity;
+    for (const o of lista) {
+      const dx = o.x - yo.x, dy = (o.y - pies) / PROF, d = Math.hypot(dx, dy);
+      if (d > 2 && Math.abs(difAng(hacia, Math.atan2(dy, dx))) > Mc.arc) continue;
+      const peso = d + (o.civil ? 1000 : 0);   // (los que pelean, primero: como los guardias en el tren)
+      if (peso < mejor) { mejor = peso; b = o; }
+    }
+    if (!b) return;   // (al aire)
+    // (¿Por la espalda? Desde él hacia ti, contra para dónde mira —el ángulo de la pantalla, como su `mira`—.)
+    const aMi = Math.atan2(pies - b.y, yo.x - b.x);
+    const deEspaldas = b.mira != null && Math.abs(difAng(b.mira, aMi)) > Math.PI - Mc.backArc;
+    if (b.civil || b.dormido || b.indefenso || (!b.atento && deEspaldas)) {
+      audio.play('takedown');
+      if (mel.noquea) b.noquear(Mc.noqueoDuracion); else b.matar();
+      return;
+    }
+    audio.play('melee');
+    b.golpear(mel.damage * CONFIG.golpe.danio.puntosPorTiro.guardia, g.aturde);
+    // 🥊 (Y lo echa para atrás, lejos de ti, como en el tren: un respiro para el segundo golpe o para irte.)
+    if (b.empujar) b.empujar(Math.atan2((b.y - pies) / PROF, b.x - yo.x));
+  }
+
+  /**
    * 💥 Lo que lleva tu bala para pegarle a una persona como en el tren (`danioEnColumna`, world/cuerpos.js): adonde
    * estaba la mira, cuánto apuntaste, qué parte del alcance recorrió, la caída de tu arma y el factor del perdigón.
    */
   const golpeDe = (b) => ({ deJugador: true, meta: b.meta, apuntado: b.apuntado, lejos: b.recorrido / arma.range, caida: arma.caida, factor: b.factor,
     // (🛡️ La cobertura baja delante del que recibe: desde tus pies cuando tiraste. Montado, tu bala le pasa por encima.)
-    baja: b.aPie ? (col) => bajaDelante(b.px, b.py, col) : null });
+    baja: b.aPie ? (col) => bajaDelante(b.px, b.py, col) : null, alTapar: () => reventarBaja(null) });
   /** 💥 Las balas en vuelo: avanzan, pegan en el primer animal que cruzan (ver fauna.impacto) o se pierden. */
   let espantos = [];
   function moverBalas(dt) {
@@ -1293,7 +1617,12 @@ export function createCampoScene(services) {
       const enGente = CAMPO.acampados.activa && acampados.bala(x0, y0, hx, hy, golpeDe(b));
       if (enGente) { b.fin = true; audio.play(enGente === 'tapa' ? 'hitWall' : 'hitFlesh'); continue; }
       // ⚖️ (Los alguaciles.)
-      if (CAMPO.ley.activa && ley.bala(x0, y0, hx, hy, golpeDe(b))) { b.fin = true; audio.play('hitFlesh'); continue; }
+      // (🪨 'tapa': la piedra baja delante de un cazador agachado se la llevó.)
+      const enLey = CAMPO.ley.activa && ley.bala(x0, y0, hx, hy, golpeDe(b));
+      if (enLey) { b.fin = true; audio.play(enLey === 'tapa' ? 'hitWall' : 'hitFlesh'); continue; }
+      // 🚶 (La gente del pueblo: no tiene arma, un tiro la mata.)
+      const enVecino = vecinos && vecinos.bala(x0, y0, hx, hy, golpeDe(b));
+      if (enVecino) { b.fin = true; audio.play(enVecino === 'tapa' ? 'hitWall' : 'hitFlesh'); continue; }
       const golpe = fauna.impacto(x0, y0, hx, hy, b.meta);
       if (!golpe) { if (pi) { b.fin = true; audio.play('hitWall'); if (CAMPO.acampados.activa) acampados.caeBala(pi.x, pi.y); } continue; }
       b.fin = true;
@@ -1308,6 +1637,9 @@ export function createCampoScene(services) {
 
   // ── Usar con [E] ──
   function queHayCerca() {
+    // 🧾 (El alguacil que vino a cobrarte la multa: lo primero.)
+    const multa = CAMPO.ley.activa ? ley.multa() : null;
+    if (multa && multa.llego) return { tipo: 'multa', multa };
     const al = CAMPO.alcance;
     const presa = fauna.presaCerca(yo.x, yo.y, al);
     // 🔪 Se carnea a pie *(paso 4: "hoy James carnea montado, y eso no tiene sentido")*: montado, te dice que te bajes.
@@ -1318,11 +1650,30 @@ export function createCampoScene(services) {
     // ⛺ Un campamento de paso (montado o a pie: no se "entra", se llega al fuego).
     const acamp = CAMPO.acampados.activa ? acampados.cerca(yo) : null;
     if (acamp) return { tipo: 'acampado', acamp };
+    // 🏘️ En el pueblo: la gente y las puertas (world/pueblo.js). A pie se entra; a caballo, te dice que te bajes.
+    if (pueblo && pueblo.dentroDe(yo.x, yo.y, 20)) {
+      const pies = yo.y + 7;
+      // (🙌 El que tiene las manos arriba: robarle —a pie—, o el culatazo.)
+      const rh = vecinos && vecinos.rendidoCerca(yo.x, pies);
+      if (rh) return { tipo: 'rendido', rendido: rh, montado: !yo.aPie };
+      const v = vecinos && vecinos.cerca(yo.x, pies);
+      if (v) return { tipo: 'vecino', vecino: v };
+      // (📟 El poste del telégrafo, a pie y con el cable entero.)
+      if (yo.aPie && CAMPO.ley.activa && pueblo.posteCerca(yo.x, pies) && !ley.cableCortado()) return { tipo: 'cable' };
+      // (⚖️ El tablero de los buscados, en la oficina del sheriff.)
+      if (yo.aPie && pueblo.cartelesCerca(yo.x, pies)) return { tipo: 'carteles' };
+      // (🔒 La armería, de noche: la puerta cerrada.)
+      const ce = yo.aPie && pueblo.cerradaCerca(yo.x, pies);
+      if (ce) return { tipo: 'cerrada', e: ce };
+      const p = pueblo.puertaCerca(yo.x, pies);
+      if (p) return { tipo: !yo.aPie && seEntra(p.e) ? 'puertaMontado' : 'puerta', puerta: p };
+    }
     // 🚶 A pie no se entra a ningún lado: primero, el caballo.
     if (yo.aPie) return caballo && Math.hypot(caballo.x - yo.x, (caballo.y - yo.y) / PROF) <= CAMPO.aPie.subir ? { tipo: 'montar' } : null;
     let mejor = null, dMejor = Infinity;
     for (const l of LUGARES) {
       if (l.id === 'rennick' && !estado.vistos.includes('rennick')) continue;
+      if (esElPueblo(l)) continue;   // (🏘️ a éste ya no se "entra": se cabalga adentro)
       const d = Math.hypot(l.x - yo.x, (l.y - yo.y) / PROF);
       const radio = CAMPO.radios[l.id] || al * 2;
       if (d < radio && d < dMejor) { mejor = l; dMejor = d; }
@@ -1330,8 +1681,118 @@ export function createCampoScene(services) {
     return mejor ? { tipo: mejor.id, lugar: mejor } : null;
   }
 
+  /** 🏘️ Las puertas que llevan adentro: las de un interior (pantalla aparte). (El almacén es un puesto en la calle: se
+   * compra también a caballo.) */
+  const seEntra = (e) => !!INTERIORES[e.id];
+  /** Cómo se llama, para los carteles de [E]: "la cantina"; null si no se entra. */
+  const nombreDePuerta = (e) => TC.pueblo.nombres[e.id] || null;
+
+  /**
+   * 🏘️ Una puerta del pueblo: las tiendas llevan a su interior (scenes/interiorScene.js) y el almacén abre el mostrador,
+   * como en el pueblo de antes (cerrados de noche los que cierran); las demás dicen lo suyo.
+   */
+  function usarPuerta(p) {
+    const e = p.e, I = INTERIORES[e.id];
+    if (e.id === 'almacen') {
+      if (COMIDA.soloDeDia && !gameState.esDeDia) { decir(T.pueblo.cerrado(T.pueblo.almacen.nombre), 3); audio.play('hitWall'); return; }
+      audio.play('cover');
+      tienda.abrirAlmacen();
+      return;
+    }
+    if (!I) { decir(e.frase || TC.pueblo.nada, 3); audio.play('cover'); return; }
+    if (I.soloDeDia && !gameState.esDeDia) { decir(T.pueblo.cerrado(I.nombre), 3); audio.play('hitWall'); return; }
+    // (Al salir vuelves a esta puerta, a pie, con el caballo donde lo dejaste: ver enter.)
+    estado.puerta = { x: yo.x, y: yo.y, caballo: caballo ? { x: caballo.x, y: caballo.y, rumbo: caballo.rumbo, pose: caballo.pose } : null };
+    estado.fuePueblo = true;
+    audio.play('cover');
+    scenes.goTo('interior', { id: e.id });
+  }
+
+  /** 🚶 Hablar con la gente del pueblo: lo mismo que decían antes; el chico te vende el diario. */
+  function hablarConVecino(v) {
+    if (v.id === 'chico') { tienda.abrirDiario(); return; }
+    // (🔫💰 *(Santi, 2026-12-04: "Ahora hacé la armería y el perista de una")*: el armero y el perista, ahora detrás de su mostrador en el pueblo mismo,
+    // te atienden como en la pantalla de antes —scenes/interiorScene.js—.)
+    if (v.id === 'armero') { hablarConElArmero(); return; }
+    if (v.id === 'perista') { venderAlPerista(); return; }
+    // (🐴 *(Santi, 2026-12-05: "seguí con el establo")*: el caballerizo, en el pasillo del establo.)
+    if (v.id === 'caballerizo') { hablarConElCaballerizo(); return; }
+    // (🍺 Los de la cantina dicen lo de la pantalla vieja de adentro.)
+    decir(T.pueblo.dichos[v.id] || T.interior.dichos[v.id], 3);
+    audio.play('cover');
+  }
+
+  /** 🔫 El armero pregunta qué buscas: comprar un arma o ver acero y filos (la tienda de antes, scenes/shopScene.js). */
+  function hablarConElArmero() {
+    const I = T.interior;
+    menu.abrir(I.preguntas.armero, ['verArmas', 'verAcero', 'nada'].map((id) => ({ id, texto: I.opciones[id] })), (id) => {
+      if (id === 'nada') { decir(I.dichos.armero, 3); audio.play('cover'); return false; }
+      irALaTienda(id === 'verArmas' ? 'armeria' : 'armeriaCuerpo');
+      return false;
+    });
+  }
+  /** 🐴 El caballerizo pregunta qué deseas: ver los caballos en venta (la tienda de antes, scenes/shopScene.js) o nada. */
+  function hablarConElCaballerizo() {
+    const I = T.interior;
+    menu.abrir(I.preguntas.caballerizo, ['verCaballos', 'nada'].map((id) => ({ id, texto: I.opciones[id] })), (id) => {
+      if (id === 'nada') { decir(I.dichos.caballerizo, 3); audio.play('cover'); return false; }
+      irALaTienda('establo');
+      return false;
+    });
+  }
+  /** La pantalla de la tienda; al salir, vuelves a este mismo lugar del local, con el caballo donde lo dejaste. */
+  function irALaTienda(id) {
+    estado.puerta = { x: yo.x, y: yo.y, caballo: caballo ? { x: caballo.x, y: caballo.y, rumbo: caballo.rumbo, pose: caballo.pose } : null };
+    estado.fuePueblo = true;
+    audio.play('loot');
+    scenes.goTo('tienda', { id, campo: true });
+  }
+  /**
+   * 💰 VENDERLE AL PERISTA lo que traes (lo de la historia no se vende): con los tratos (TRATOS.md, scenes/trato.js), o
+   * el lote entero de un gesto (data/perista.js). Lo mismo que en la pantalla de antes (scenes/interiorScene.js).
+   */
+  function venderAlPerista() {
+    const todos = gameState.owned.objetos, objetos = todos.filter((o) => !o.historia), I = T.interior;
+    if (!objetos.length) { decir(I.dichos.peristaVacio, 3.5); audio.play('cover'); return; }
+    if (TRATOS.activo) {
+      abrirVenta({ g: gameState, id: 'perista', objetos, menu, figuras: [],
+        decir: (lineas) => [].concat(lineas).forEach((l) => decir(l, 4.5)),
+        sonar: (s) => audio.play(s),
+        cobrar: (m) => { gameState.money += numero(m, 'lo que te paga el perista'); } });
+      return;
+    }
+    const t = tasarLote(objetos, gameState.honor);
+    gameState.money += numero(t.total, 'lo que te paga el perista');
+    const quedan = todos.filter((o) => o.historia);
+    todos.length = 0; todos.push(...quedan);
+    const dice = I.venta(t);
+    [].concat(dice).forEach((l) => decir(l, 4.5));
+    audio.play('loot');
+  }
+
   function usar(c) {
     if (c.tipo === 'montar') { bajarOSubir(); return; }
+    if (c.tipo === 'cerrada') { decir(T.pueblo.cerrado(c.e.nombre), 3); audio.play('hitWall'); return; }
+    if (c.tipo === 'vecino') { hablarConVecino(c.vecino); return; }
+    if (c.tipo === 'rendido') {
+      if (c.montado) { decir(TC.gente.bajate, 2); return; }
+      // (🔪 El culatazo, con la animación del tren *(Santi: "ya existe una animación para el culatazo. Ponele esa")*: el
+      // golpe cuenta cuando el dibujo pega.)
+      if (vecinos.queLeHago(c.rendido) === 'culatazo') { if (!yo.mano) culatazoA(() => vecinos.usarRendido(c.rendido)); return; }
+      vecinos.usarRendido(c.rendido);
+      return;
+    }
+    if (c.tipo === 'multa') { ley.pagarMulta(); return; }
+    if (c.tipo === 'carteles') { decir(TC.pueblo.carteles(gameState.bounty || 0), 5); return; }
+    if (c.tipo === 'cable') {
+      ley.cortarCable(); audio.play('hitWall');
+      // (✂️ Es un crimen: ver `CAMPO.ley.pueblo.telegrafo.corte`.)
+      const K = CAMPO.ley.pueblo.telegrafo.corte, quien = vecinos ? vecinos.crimenVisto(yo.x, yo.y + 7, { recompensa: K.recompensa, fama: K.fama }, K.honor) : 'nadie';
+      decir(TC.pueblo.cableCortado(quien), 3.5);
+      return;
+    }
+    if (c.tipo === 'puerta') { usarPuerta(c.puerta); return; }
+    if (c.tipo === 'puertaMontado') { decir(TC.pueblo.aCaballo(nombreDePuerta(c.puerta.e)), 2); return; }
     if (c.tipo === 'carreta') { asalto.usar(c.carreta, estado.carga); return; }
     if (c.tipo === 'acampado') { acampados.usar(c.acamp); return; }
     if (c.tipo === 'presa') {
@@ -1426,21 +1887,29 @@ export function createCampoScene(services) {
     // y donde se llega al borde lo marcan los mojones.)
 
     pintarFijo(r.ctx, cam, vista.w, vista.h, noche);
+    if (pueblo) pueblo.piso(r, noche);   // (🏘️ las calles y las veredas)
     dibujarHuellas(r, noche);
     if (CAMPO.ley.activa) ley.dibujarHuellas(r);   // (👣 las tuyas: world/ley.js)
+    if (marcas) marcas.dibujar(r, yo);   // (👣 las de todos: world/marcas.js)
     if (conSenales) senales.dibujarSuelo(r.ctx, cam, vista, dia, celdaAire / 2);
     polvo.dibujar(r, 0, noche);
 
     const cosas = [];
     const enVista = (x, y, m = 200) => x > cam.x - m && x < cam.x + vista.w + m && y > cam.y - m && y < cam.y + vista.h + m;
+    const matasConCazador = CAMPO.ley.activa ? ley.enMatas() : new Map();
     for (const ob of obstaculosCerca(cam.x - 40, cam.y - 40, cam.x + vista.w + 40, cam.y + vista.h + 60)) {
-      // (🌿 El arbusto en que estás metido va encima tuyo: te tapa.)
-      cosas.push({ y: ob === yo.arbusto ? yo.y + 7.01 : ob.y, draw: () => dibujarObstaculoNuevo(r.ctx, ob, ob.x, noche, false, { chico: lupa() < 3 }) });
+      // (🌿 El arbusto en que estás metido va encima tuyo: te tapa. 🪨 Y el de un cazador escondido, encima de él.)
+      const escondido = matasConCazador.get(ob.x + ',' + ob.y);
+      cosas.push({ y: ob === yo.arbusto ? yo.y + 7.01 : escondido != null ? escondido + 2.01 : ob.y, draw: () => dibujarObstaculoNuevo(r.ctx, ob, ob.x, noche, false, { chico: lupa() < 3 }) });
     }
     for (const l of LUGARES) {
       if (!enVista(l.x, l.y, 300)) continue;
       for (const pieza of piezasDe(l, noche)) cosas.push({ y: pieza.y, draw: () => pieza.draw(r) });
     }
+    if (pueblo) cosas.push(...pueblo.cosas(r, noche, enVista, gameState.luzCarretas || 0));   // (🏘️ las casas y su gente)
+    if (vecinos) cosas.push(...vecinos.cosas(r, noche, enVista, gameState.luzCarretas || 0));   // (🚶 la gente del pueblo)
+    // (🍺 Los muebles de adentro no: los dibuja la sala, y sólo con el techo levantado.)
+    if (pueblo) for (const t of pueblo.tapas) if (!t.mueble && enVista(t.x, t.y, 60)) { const p = piezaDeCosa(t, noche); cosas.push({ y: p.y, draw: () => p.draw(r) }); }   // (🛢️ las cosas de la calle)
     // ⛺ Los campamentos de paso: lo fijo (carpas, fuego, troncos) y su gente.
     if (CAMPO.acampados.activa) {
       for (const l of acampados.lugares()) {
@@ -1482,17 +1951,22 @@ export function createCampoScene(services) {
     if (CAMPO.caza.activa) fauna.dibujarSangre(r);
     cosas.sort((a, b) => a.y - b.y);
     for (const c of cosas) c.draw();
+    if (pueblo) pueblo.velo(r, cam, vista.w, vista.h, noche);   // (🍺 adentro de la cantina, lo de afuera un poco más oscuro)
     if (estiloNuevo.activo) polvo.dibujarAire(r, 0, noche, celdaAire);
     // 🛞 (El polvo de las carretas: de día, que es cuando andan.)
     if (CAMPO.carretas.activa && dia) carretas.dibujarAire(r.ctx, cam, vista, celdaAire);
     if (conSenales) senales.dibujarAire(r.ctx, cam, vista, dia, TIEMPO.partes[gameState.tiempo.parte], celdaAire);
     // 💥 Las balas: una raya corta de donde estaban a donde están.
+    // (🏠 *(Santi, 2026-12-04: "al disparar estando fuera del techo las balas deberían pasar por debajo, o sea, no verse. Y si hay un guardia en el techo también debería verse transparente como cuando está el jugador")*: la que va por debajo de un techo, no se ve.)
+    const pechoDe = (alto) => (alto ? CAMPO.acampados.pelea.pechoMontado : CAMPO.acampados.pelea.pecho) * carretas.POR_METRO;
+    const tapada = pueblo ? (b) => pueblo.tapadaPorTecho(b.x, b.y + (b.py != null && b.sy != null ? b.py - b.sy : pechoDe(b.alto))) : null;
     for (const t of tiros) {
+      if (tapada && tapada(t)) continue;
       const [x0, y0] = t.antes || [t.x - t.vx / 60, t.y - t.vy / 60];
       r.ctx.strokeStyle = '#f3e2a0'; r.ctx.lineWidth = 0.6;
       r.ctx.beginPath(); r.ctx.moveTo(x0, y0); r.ctx.lineTo(t.x, t.y); r.ctx.stroke();
     }
-    if (CAMPO.carretas.activa) asalto.dibujarBalas(r);
+    if (CAMPO.carretas.activa) asalto.dibujarBalas(r, tapada);
     // 🎯 La mira: el punto relleno, el mismo que en el asalto (entities/estiloNuevo/mira.js); en rojo, recargando.
     // 🔁 (Antes un círculo que crecía con la distancia. Santi: "eso no debería haber estado desde un principio".)
     // El cursor de Windows, escondido mientras se ve la mira; con el menú o el mapa, vuelve.
@@ -1507,7 +1981,10 @@ export function createCampoScene(services) {
     if (noche) {
       // (Parejo: la grilla del estilo nuevo pasa todo a la paleta, y un degradé quedaba en anillos.)
       r.ctx.fillStyle = 'rgba(10,12,34,0.5)';
-      r.ctx.fillRect(0, 0, vista.w, vista.h);
+      // (🍺 Menos la sala donde estás: adentro, las lámparas prendidas *(Santi: "de noche se ve bastante mal")*.)
+      const sala = pueblo && pueblo.hueco();
+      if (sala) { r.ctx.beginPath(); r.ctx.rect(0, 0, vista.w, vista.h); r.ctx.rect(sala.x0 - cam.x, sala.y0 - cam.y, sala.w, sala.h); r.ctx.fill('evenodd'); }
+      else r.ctx.fillRect(0, 0, vista.w, vista.h);
       // (El brillo del fuego, encima del velo: es luz.)
       if (conSenales) { r.ctx.save(); r.ctx.translate(-cam.x, -cam.y); senales.dibujarNoche(r.ctx, cam, vista, celdaAire / 2); r.ctx.restore(); }
     }
@@ -1575,6 +2052,60 @@ export function createCampoScene(services) {
    * chiquita alrededor de su pie y se agranda con su `escala` (`ESCALA_PIEZA`), así queda a la medida del caballo; y
    * las distancias entre piezas se agrandan con `SEPARA`.
    */
+  /**
+   * 🛢️ EL DIBUJO DE UNA COSA (los barriles, cajas y carretas de los campamentos y las de la calle del pueblo): { y, draw }.
+   * `t`: { cosa, x, y } con la línea del piso en y; las del pueblo traen además `rota` (la voló una explosión),
+   * `contenido` y los `agujeros` con el `agua` que les queda. El barril y la caja, los dibujos del tren (16 × 17 puntos el
+   * barril; la caja, el cajón chico de la torre); la pila, dos cajones; el bebedero, figuras básicas; la carreta, la de
+   * los colonos de costado.
+   */
+  function piezaDeCosa(t, noche) {
+    const PT = CONFIG.estilo.punto / 4, luz = noche ? CONFIG.tresCuartos.sueloNoche : 0;
+    const gx = Math.round(t.x / PT), gy = Math.round(t.y / PT);
+    if (t.cosa === 'carreta') return { y: t.y, draw: (r) => {
+      // (🧨 La del pueblo que voló: la pila de tablas con sus bultos.)
+      if (t.rota) { pintarCarretaRota(r.ctx, t.x, t.y, 'bultos', luz); return; }
+      // (🛞 `rotaRueda`: la de los colonos varados, sin la rueda de atrás, el eje sobre un cajón.)
+      const D = dibujoCarreta({ tipo: t.modelo || 'colono', tam: 'grande', vista: 'este', pose: t.rotaRueda ? 'rota' : 'rueda' }, noche);
+      const x0 = t.x - D.x * PT, y0 = t.y - D.y * PT, w = D.lienzo.width * PT, h = D.lienzo.height * PT;
+      const prev = r.ctx.imageSmoothingEnabled; r.ctx.imageSmoothingEnabled = false;
+      r.ctx.drawImage(D.lienzo, x0, y0, w, h);
+      r.ctx.imageSmoothingEnabled = prev;
+      estiloNuevo.taparGente(r.ctx, D.lienzo, x0, y0, w, h);
+    } };
+    if (t.rota) return { y: t.y, draw: () => {} };   // (sus pedazos los dibuja world/restosCampo.js)
+    // 💧 Los agujeros (un punto oscuro en el frente) y, si el agua está más arriba, el chorro hasta el piso. `ancho`:
+    // el del dibujo en puntos; `piso`: la fila del piso.
+    const agujeros = (R, ancho, piso) => {
+      for (const h of t.agujeros || []) {
+        const lx = Math.max(1, Math.min(ancho - 2, Math.round(ancho / 2 + h.dx / PT))), ly = piso - Math.max(1, Math.round(h.h / PT));
+        R(lx, ly, 1, 1, 0);
+        if (h.h < (t.agua || 0) * t.alto) { R(lx, ly + 1, 1, piso - ly, 21); R(lx - 1, piso, 3, 1, 22); }
+      }
+    };
+    if (t.cosa === 'barril') return { y: t.y, draw: (r) => pintarTapando(r.ctx, gx - 8, gy - 16, 16, 17, luz, (R) => {
+      pintarBarril(R, 'parado', 0, 0);
+      // (🧨 El de pólvora, con su banda roja pintada para que se lo reconozca.)
+      if (t.contenido === 'polvora') { R(3, 8, 10, 2, 10); R(7, 5, 2, 1, 10); }
+      agujeros(R, 16, 16);
+    }) };
+    if (t.cosa === 'caja') return { y: t.y, draw: (r) => pintarTapando(r.ctx, gx - 10, gy - 19, 20, 20, luz, (R) => pintarCajon(R, 18, 7, 11)) };
+    // (La pila: un cajón sobre otro, el de arriba un poco corrido.)
+    if (t.cosa === 'pila') return { y: t.y, draw: (r) => pintarTapando(r.ctx, gx - 10, gy - 30, 21, 31, luz, (R) => {
+      pintarCajon((x, y, w, h, i) => R(x, y + 11, w, h, i), 18, 7, 11);
+      pintarCajon((x, y, w, h, i) => R(x + 1, y, w, h, i), 18, 7, 11);
+    }) };
+    // 🐴 El bebedero: un cajón largo de tablas, el agua arriba, dos patas cortas.
+    if (t.cosa === 'bebedero') return { y: t.y, draw: (r) => pintarTapando(r.ctx, gx - 17, gy - 14, 35, 15, luz, (R) => {
+      R(0, 0, 35, 5, 35); R(2, 1, 31, 3, t.agua > 0.15 ? 20 : 32);
+      if (t.agua > 0.15) { R(5, 1, 6, 1, 21); R(20, 2, 4, 1, 21); }
+      R(0, 5, 35, 6, 34); R(0, 8, 35, 1, 33); R(0, 10, 35, 1, 32); R(0, 5, 1, 6, 33); R(34, 5, 1, 6, 33);
+      R(2, 11, 3, 3, 32); R(30, 11, 3, 3, 32);
+      agujeros(R, 35, 14);
+    }) };
+    return { y: t.y, draw: () => {} };
+  }
+
   function piezasDe(l, noche) {
     const os = (c) => c;
     const [x, y] = l.dibujo || [l.x, l.y], SEPARA = 3, E = ESCALA_PIEZA;
@@ -1654,21 +2185,9 @@ export function createCampoScene(services) {
         if (p.tipo === 'fuego') return fuego(en);
         if (p.tipo === 'mula') return caballoQuieto(en, p.color || '#7a6a5a');
         // 🛡️ (Los barriles y las cajas: los dibujos del tren. El barril, 16 × 17 puntos; la caja, el cajón chico de la torre.)
-        if (p.tipo === 'barril' || p.tipo === 'caja') return { y: p.y, draw: (r) => {
-          const PT = CONFIG.estilo.punto / 4, luz = noche ? CONFIG.tresCuartos.sueloNoche : 0;
-          if (p.tipo === 'barril') pintarTapando(r.ctx, Math.round(p.x / PT) - 8, Math.round(p.y / PT) - 16, 16, 17, luz, (R) => pintarBarril(R, 'parado', 0, 0));
-          else pintarTapando(r.ctx, Math.round(p.x / PT) - 10, Math.round(p.y / PT) - 19, 20, 20, luz, (R) => pintarCajon(R, 18, 7, 11));
-        } };
-        // 🛞 (La carreta de los colonos: el dibujo de las del camino, de costado.)
-        if (p.tipo === 'carreta') return { y: p.y, draw: (r) => {
-          // (🛞 `rota`: sin la rueda de atrás, el eje sobre un cajón.)
-          const D = dibujoCarreta({ tipo: p.modelo || 'colono', tam: 'grande', vista: 'este', pose: p.rota ? 'rota' : 'rueda' }, noche), PT = CONFIG.estilo.punto / 4;
-          const x0 = p.x - D.x * PT, y0 = p.y - D.y * PT, w = D.lienzo.width * PT, h = D.lienzo.height * PT;
-          const prev = r.ctx.imageSmoothingEnabled; r.ctx.imageSmoothingEnabled = false;
-          r.ctx.drawImage(D.lienzo, x0, y0, w, h);
-          r.ctx.imageSmoothingEnabled = prev;
-          estiloNuevo.taparGente(r.ctx, D.lienzo, x0, y0, w, h);
-        } };
+        // (🛢️ 2026-12-02: el dibujo pasó a `piezaDeCosa`, que usan también las cosas de la calle del pueblo.)
+        if (p.tipo === 'barril' || p.tipo === 'caja') return piezaDeCosa({ cosa: p.tipo, x: p.x, y: p.y }, noche);
+        if (p.tipo === 'carreta') return piezaDeCosa({ cosa: 'carreta', x: p.x, y: p.y, modelo: p.modelo, rotaRueda: p.rota }, noche);
         // 🧨 (La de los colonos, hecha pedazos: la pila, con sus bolsas.)
         if (p.tipo === 'carretaRota') return { y: p.y - 6, draw: (r) => pintarCarretaRota(r.ctx, p.x, p.y, 'sacos', noche ? CONFIG.tresCuartos.sueloNoche : 0) };
         // (La rueda partida, tirada en el suelo: el aro oscuro visto de arriba —un óvalo—, los rayos y el cubo; le falta un
@@ -1719,6 +2238,7 @@ export function createCampoScene(services) {
     if (l.id === 'puesto') return [estacion(l.estacion || [x, y], true), casa(en(30, -10), 22, 12, '#8a7a66', '#5a4a3c', true)];
     if (l.id === 'pueblo') {
       const piezas = l.estacion ? [estacion(l.estacion, false)] : [];
+      if (esElPueblo(l)) return piezas;   // (🏘️ las casas de verdad las dibuja world/pueblo.js)
       for (let k = 0; k < 6; k++) {
         piezas.push(casa(en((k % 3 - 1) * 42 + (k > 2 ? 18 : 0), k > 2 ? 34 : 0), 30, 16 + (k % 2) * 6, k % 2 ? '#9a7c58' : '#b09068', '#5e4430', k % 2 === 0));
       }
@@ -1955,7 +2475,9 @@ export function createCampoScene(services) {
     r.ctx.restore();
     const m = mouseEnElMundo();
     const alMouse = Math.atan2(m.y + Math.round(yo.alto) - (yo.y - 10), m.x - yo.x);
-    const apunta = yo.empuna > 0;
+    // 🔪 (Pegando con la mano: el culatazo o el tajo del tren, con el arma en la mano y hacia la mira.)
+    const mano = yo.mano && yo.mano.dura > 0 ? yo.mano : null, mel = meleeActual(gameState);
+    const apunta = yo.empuna > 0 || !!mano;
     // 🔪 Carneando: agachado y mirando al animal.
     const presa = carneo && carneo.presa;
     const angulo = presa ? Math.atan2(presa.y - yo.y, presa.x - yo.x) : apunta ? alMouse : yo.mira ?? Math.PI / 2;
@@ -1963,7 +2485,10 @@ export function createCampoScene(services) {
     const fig = dibujarPersona(r, {
       tipo: 'jugador', mascara: false, x: X, pies: Y + 7, angulo, interior: true, luz: noche ? -1 : 0,
       fase: faseDeAndar(yo), postura: yo.agachado || presa || yo.caido ? 'agachado' : 'pie',   // (🩸 caído herido: agachado; no hay James tirado dibujado)
-      arma: enMano, armaId: arma.id, empuna: yo.empuna, alza: yo.empuna,
+      arma: enMano, armaId: arma.id, empuna: mano ? 1 : yo.empuna, alza: mano ? 1 : yo.empuna,
+      golpe: mano && mano.mel.id !== 'cuchillo' ? Math.min(1, mano.t / mano.dura) : null,
+      tajo: mano && mano.mel.id === 'cuchillo' ? Math.min(1, mano.t / mano.dura) : null,
+      vaina: mel.id === 'cuchillo',
     });
     yo.boca = fig && fig.boca ? [fig.boca.x, fig.boca.y - yo.alto] : null;
     yo.chico = false; yo.hacia = null;
@@ -2043,8 +2568,25 @@ export function createCampoScene(services) {
     c.restore();
   }
 
+  /**
+   * 🩸 LA VIÑETA ROJA *(Santi, 2026-12-04: "cuando el jugador llegue a vida en rojo que se pongan unas viñetas rojas que
+   * alerten al jugador")*: marcos rojos uno dentro de otro desde el borde —el de afuera, el más fuerte—, que laten.
+   * Números en CAMPO.carretas.guardias.james (`roja`, `vineta`).
+   */
+  function vinetaRoja(r, w, h) {
+    const J = CAMPO.carretas.guardias.james, V = J.vineta;
+    if (!V || yo.vida > J.roja || yo.vida <= 0) return;
+    const falta = 1 - yo.vida / J.roja, late = 1 - V.late + V.late * Math.sin((performance.now() / 1000) * V.latido * Math.PI * 2);
+    const a = (V.alfa[0] + (V.alfa[1] - V.alfa[0]) * falta) * late;
+    // (Un marco de `t` de grueso a `d` del borde.)
+    const marco = (d, t, c) => { r.rect(d, d, w - 2 * d, t, c); r.rect(d, h - d - t, w - 2 * d, t, c); r.rect(d, d + t, t, h - 2 * d - 2 * t, c); r.rect(w - d - t, d + t, t, h - 2 * d - 2 * t, c); };
+    marco(0, V.linea, `rgba(220,24,24,${(V.lineaAlfa * late).toFixed(3)})`);
+    for (let i = 0; i < V.ancho; i++) marco(V.linea + i, 1, `rgba(170,28,28,${(a * (1 - i / V.ancho) ** 2).toFixed(3)})`);
+  }
   function dibujarPanel(r, w, h, cam) {
     const { TINTA } = TINTAS;
+    // 🩸 Con la vida en rojo, el borde de la pantalla en rojo, latiendo (antes que lo demás: los letreros quedan encima).
+    vinetaRoja(r, w, h);
     // La fecha y la parte del día, arriba.
     const t = gameState.tiempo || { dia: 0, parte: 0 }, f = fechaDe(t.dia);
     const fecha = `${T.tiempo.fecha(f.dia, T.tiempo.meses[f.mes])} · ${T.tiempo.partesMin[TIEMPO.partes[t.parte]]}`;
@@ -2071,6 +2613,13 @@ export function createCampoScene(services) {
       r.rect(w / 2 - 30, h / 2 + 50, 60, 3, '#1a1512');
       r.rect(w / 2 - 30, h / 2 + 50, Math.round(60 * Math.max(0, altoLey.t / altoLey.total)), 3, '#e8604a');
     }
+    // 🧾 (La multa: cuánto y lo que queda para pagar, en el mismo lugar.)
+    const multaLey = CAMPO.ley.activa && !altoLey ? ley.multa() : null;
+    if (multaLey && multaLey.llego) {
+      r.text(TC.ley.multaCartel(multaLey.monto), w / 2, h / 2 + 34, '#e8b84a', 'center', { tam: 9 });
+      r.rect(w / 2 - 30, h / 2 + 40, 60, 3, '#1a1512');
+      r.rect(w / 2 - 30, h / 2 + 40, Math.round(60 * Math.max(0, multaLey.t / multaLey.total)), 3, '#e8b84a');
+    }
     const ayuda = yo.aPie ? (yo.cubierto ? TC.ayudaCubierto : TC.ayudaAPie) : TC.ayuda;
     if (ayuda.length > 90) {
       const partes = ayuda.split(' · '), mitad = Math.ceil(partes.length / 2);
@@ -2080,7 +2629,7 @@ export function createCampoScene(services) {
     dibujarDeDonde(r, w, h, cam);
     if (yo.escondido) r.text(TC.escondido, 8, h - 30, '#c8d8a8', 'left', { tam: 7 });
     // 🩸 La vida, cuando no está entera.
-    if (yo.vida < CAMPO.carretas.guardias.james.vida) r.text(TC.vida(yo.vida), 8, h - 50, yo.vida <= 25 ? '#e06040' : '#e8d8b0', 'left', { tam: 7 });
+    if (yo.vida < CAMPO.carretas.guardias.james.vida) r.text(TC.vida(yo.vida), 8, h - 50, yo.vida <= CAMPO.carretas.guardias.james.roja ? '#e06040' : '#e8d8b0', 'left', { tam: 7 });
     // 🦌 Lo que lleva el caballo (si lleva algo).
     const carga = estado.carga, carne = carga.carne.reduce((s, c) => s + c.n, 0), cueros = Object.values(carga.cueros).reduce((s, k) => s + k, 0);
     const bultos = (carga.bultos || []).length;
@@ -2107,12 +2656,28 @@ export function createCampoScene(services) {
       r.rect(sx - 20, sy, 40, 4, 'rgba(20,14,10,0.75)');
       r.rect(sx - 19, sy + 1, Math.round(38 * forzando), 2, '#d8b060');
     }
+    // 🪧 Los carteles de los frentes del pueblo, con la letra de los carteles (de lejos, con la lupa chica, no).
+    if (pueblo && lupa() >= 2) {
+      for (const s of pueblo.rotulos()) {
+        const sx = Math.round(((s.x - cam.x) * lupa()) / DENSIDAD), sy = Math.round(((s.y - cam.y) * lupa()) / DENSIDAD);
+        if (sx < -60 || sx > w + 60 || sy < -20 || sy > h + 20) continue;
+        r.text(s.texto, sx, sy + 3, '#f0e6c0', 'center', { tam: 6 });
+      }
+    }
     // Lo que se puede usar, sobre la cabeza.
     if (cerca && !carneo && !yo.caido && !menu.activo() && !mapaAbierto) {   // (🩸 caído, nada que usar)
       const U = TC.usar;
       const txt = cerca.tipo === 'pueblo' ? (cerca.lugar.puebloId === PUEBLO_DE_VERDAD ? U.pueblo(cerca.lugar.nombre) : U.puebloLejos(cerca.lugar.nombre))
         : cerca.tipo === 'presa' ? (cerca.montado ? U.presaMontado(TC.animal[cerca.presa.tipo]) : U.presa(TC.animal[cerca.presa.tipo]))
-        : cerca.tipo === 'acampado' ? (cerca.acamp.cuerpoAqui ? TC.acampados[cerca.acamp.gr.tipo].registrar : U.acampado(TC.acampados[cerca.acamp.gr.tipo].titulo)) : U[cerca.tipo];
+        : cerca.tipo === 'acampado' ? (cerca.acamp.cuerpoAqui ? TC.acampados[cerca.acamp.gr.tipo].registrar : U.acampado(TC.acampados[cerca.acamp.gr.tipo].titulo))
+        : cerca.tipo === 'vecino' ? TC.pueblo.hablar(cerca.vecino.id)
+        : cerca.tipo === 'rendido' ? (cerca.montado ? TC.gente.bajate : TC.gente[vecinos.queLeHago(cerca.rendido)])
+        : cerca.tipo === 'multa' ? TC.ley.multaPagar(cerca.multa.monto)
+        : cerca.tipo === 'cable' ? TC.pueblo.cortarCable
+        : cerca.tipo === 'carteles' ? TC.pueblo.verCarteles
+        : cerca.tipo === 'cerrada' ? TC.pueblo.cerrada
+        : cerca.tipo === 'puerta' ? (cerca.puerta.e.tipo === 'puesto' ? TC.pueblo.puesto : nombreDePuerta(cerca.puerta.e) && seEntra(cerca.puerta.e) ? TC.pueblo.entrar(nombreDePuerta(cerca.puerta.e)) : TC.pueblo.mirar)
+        : cerca.tipo === 'puertaMontado' ? TC.pueblo.bajate(nombreDePuerta(cerca.puerta.e)) : U[cerca.tipo];
       const sx = ((yo.x - cam.x) * lupa()) / DENSIDAD, sy = ((yo.y - yo.alto - cam.y) * lupa()) / DENSIDAD - 22;
       r.text(txt, Math.round(sx), Math.round(sy), '#f3e2a0', 'center', { tam: 7 });
     }

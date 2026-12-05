@@ -27,8 +27,19 @@ export function createPrisonScene(services) {
 
   let resultado = null;
 
-  function enter() {
+  // (💀 `muerte`: { quien } —te remató un cazarrecompensas que te quería muerto—: el final, sin cárcel.)
+  let muerte = null;
+  function enter(params = {}) {
     hud.hide();
+    muerte = (params && params.muerte) || null;
+    if (muerte) {
+      overlay.classList.remove('hidden');
+      overlay.innerHTML = panelMuerte(muerte.quien);
+      audio.play('captured');
+      const b = overlay.querySelector('button');
+      if (b) b.addEventListener('click', continuar);
+      return;
+    }
 
     // Se resuelve UNA vez, al entrar. Después de esto el estado ya cambió.
     resultado = resolverPrision();
@@ -52,7 +63,7 @@ export function createPrisonScene(services) {
    * deuda todavía encima.
    */
   function continuar() {
-    if (resultado.horca) resetGame();
+    if (muerte || resultado.horca) resetGame();
     scenes.goTo('camp', { desde: 'prision' });
   }
 
@@ -103,6 +114,25 @@ function panelCarcel(res) {
       <dl>${filas}</dl>
       <p class="note ${falta <= umbral * (1 - CONFIG.prision.avisoCerca) ? 'urgente' : ''}">${aviso}</p>
       <button>${T.prision.salir}</button>
+    </div>
+  `;
+}
+
+function panelMuerte(quien) {
+  const s = gameState.stats;
+  const filas = [
+    fila(T.prision.asaltos, String(s.raids)),
+    fila(T.prision.escapes, String(s.escapes)),
+    fila(T.prision.muertos, String(s.kills + s.civilians)),
+    fila(T.prision.robado, `$${s.bestLoot}`, true),
+  ].join('');
+  return `
+    <div class="panel">
+      <h1 class="bad">${T.prision.tituloMuerte}</h1>
+      <p class="subtitle">${T.prision.subMuerte(quien)}</p>
+      <dl>${filas}</dl>
+      <p class="note">${T.prision.notaMuerte}</p>
+      <button>${T.prision.deNuevo}</button>
     </div>
   `;
 }

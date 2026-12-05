@@ -2,6 +2,11 @@
  * 🌵 LOS TEXTOS DEL CAMPO (scenes/campoScene.js). ⚠️ Provisorios, de la prueba chica. Lo que ve el jugador va con
  * tuteo neutro.
  */
+/** Si el nombre es de varios ("los hermanos Dade"), para el verbo. */
+const varios = (n) => /^los /.test(n);
+/** "a" + el lugar, con "al" si va con "el": "al establo", "a la cantina". */
+const alEl = (n) => (/^el /.test(n) ? 'al ' + n.slice(3) : 'a ' + n);
+
 export const TC = {
   ayuda: '[WASD] CABALGAR · [SHIFT] GALOPE · [CLIC] DISPARAR · [Q] DINAMITA · [E] USAR · [F] BAJARTE · [M] MAPA',
   ayudaAPie: '[WASD] CAMINAR · [ESPACIO] AGACHARTE · [SHIFT] CUBRIRTE · [CLIC] DISPARAR · [Q] DINAMITA · [E] USAR · [F] SUBIR AL CABALLO · [H] SILBAR · [M] MAPA',
@@ -233,6 +238,29 @@ export const TC = {
   },
 
   /** Lo que dice la etiqueta al acercarte a algo. */
+  /** 🏘️ El pueblo dentro del campo (world/pueblo.js). */
+  pueblo: {
+    nombres: { establo: 'el establo', armeria: 'la armería', almacen: 'el almacén', cantina: 'la cantina', sheriff: 'la oficina del sheriff', perista: 'la casa de empeños' },
+    entrar: (n) => '[E] Entrar ' + alEl(n),
+    bajate: (n) => '[F] Bájate para entrar ' + alEl(n),
+    aCaballo: (n) => 'A caballo no se entra ' + alEl(n) + '. Bájate con [F].',
+    mirar: '[E] Mirar',
+    // 📟 El poste del telégrafo, al lado del sheriff.
+    cortarCable: '[E] Cortar el cable del telégrafo',
+    // ⚖️ El tablero de los buscados, en la oficina del sheriff.
+    verCarteles: '[E] Mirar los carteles',
+    // (🔒 La armería, de noche.)
+    cerrada: 'Cerrado',
+    carteles: (recompensa) => (recompensa > 0
+      ? 'SE BUSCA, VIVO O MUERTO. $' + recompensa + ' de recompensa. El dibujo no se te parece mucho, pero el sombrero sí.'
+      : 'Caras de otros: cuatreros, un asaltante de diligencias, un tal "Manco" Ruiz. La tuya todavía no está.'),
+    cableCortado: (quien) => 'Cortaste el cable: hoy nadie va a pedir ayuda por telégrafo.' + (quien === 'ley' ? ' Un alguacil te vio: es un crimen.'
+      : quien === 'testigo' ? ' Alguien te vio y corre a la oficina a contarlo.' : ''),
+    puesto: '[E] Comprar y vender',
+    hablar: (id) => (id === 'chico' ? '[E] Comprar el diario' : '[E] Hablar'),
+    nada: 'No hay nadie.',
+  },
+
   usar: {
     campamento: '[E] Volver al campamento',
     pueblo: (nombre) => `[E] Entrar a ${nombre}`,
@@ -398,15 +426,59 @@ export const TC = {
     pista: '¿Rennick?',
   },
   // ⚖️ La ley del campo (world/ley.js).
+  /** 🚶 La gente de Paso del Oro (world/vecinos.js). */
+  gente: {
+    contoCrimen: 'Alguien salió de la oficina del sheriff. Ya saben lo que hiciste.',
+    contoFalta: 'El que tiraste fue a quejarse con el alguacil.',
+    mataste: (quien) => (quien === 'ley' ? 'Lo mataste delante de un alguacil.' : quien === 'testigo' ? 'Lo mataste. Alguien lo vio y corre a la oficina del sheriff.' : 'Lo mataste. Nadie lo vio.'),
+    // 🙌 Robarle a punta de pistola.
+    robar: '[E] Robarle',
+    culatazo: '[E] Culatazo',
+    bajate: 'Bájate del caballo para robarle',
+    robaste: (plata, cuentas) => 'Le sacaste $' + plata + '. ' + cuentas,
+    vaAContar: 'Cuando dejes de apuntarle, va a ir a contárselo al sheriff.',
+    desmayado: 'Quedó desmayado. Cuando despierte no va a contar nada.',
+    desmayadoVisto: 'Quedó desmayado, pero alguien lo vio y corre a la oficina del sheriff.',
+    saca: '¡No levanta las manos: saca el revólver!',
+    // 🔫 Los de la cantina que pelean.
+    sacan: '¡En la cantina sacan las armas!',
+    provocaste: (quien) => (quien === 'ley' ? 'Abriste fuego en la cantina delante de un alguacil. Eso es un crimen.'
+      : quien === 'testigo' ? 'Abriste fuego en la cantina. Alguien corre a contárselo al sheriff.'
+      : 'Abriste fuego en la cantina. Todos te vieron: el sheriff se va a enterar.'),
+    escopeta: '¡El cantinero saca una escopeta de dos caños de debajo de la barra!',
+    matasteArmado: (quien) => (quien === 'ley' ? 'Lo mataste delante de un alguacil. Te estaba tirando, pero igual cuenta.'
+      : quien === 'testigo' ? 'Lo mataste. Te estaba tirando, pero alguien lo vio y corre a la oficina del sheriff.' : 'Lo mataste. Te estaba tirando, y nadie lo vio.'),
+  },
+  // 🔪 El cuerpo a cuerpo (la ruedita del mouse, como en el tren).
+  mano: {
+    noqueaste: 'Lo dejaste desmayado. Cuando despierte va a dar la alarma.',
+    noqueasteVisto: 'Lo dejaste desmayado, pero los otros lo vieron.',
+    despierta: 'El que desmayaste se despertó y da la alarma.',
+    despiertaLey: 'El alguacil que desmayaste se despertó. ¡Te buscan!',
+    bajate: 'Bájate del caballo para pelear cuerpo a cuerpo.',
+  },
   ley: {
     alto: '¡ALTO! ¡MANOS ARRIBA!',
+    // 📟 El telegrama de la oficina del sheriff: de dónde vienen.
+    telegrafo: (lugares) => 'Telegrafiaron pidiendo ayuda: vienen jinetes de ' + lugares + '.',
     rendirse: '[H] RENDIRTE',
     fuego: '¡Es el Cuervo! ¡Fuego!',
+    // 🎖️ El sheriff Dagget.
+    // ⚖️ Entraste a la oficina del sheriff armado y con recompensa.
+    oficina: { armado: '¡Es el del cartel, y viene armado! ¡FUEGO!' },
+    dagget: {
+      sale: 'El sheriff Dagget sale de la oficina con su Winchester.',
+      suelta: '¡SUELTA EL ARMA, CUERVO!',
+      salen: (n) => (n === 1 ? 'Sale un alguacil más de la oficina.' : 'Salen ' + n + ' alguaciles más de la oficina.'),
+      muere: (cuentas) => 'Mataste al sheriff Dagget. Sus hombres se quedaron sin quien los mande. ' + cuentas,
+      volado: 'El sheriff Dagget murió en la explosión. Sus hombres se quedaron sin quien los mande.',
+    },
     teVigilan: 'Los alguaciles te reconocieron. No tienen de qué acusarte, pero no te sacan los ojos de encima.',
     teSoltaron: 'Los alguaciles te perdieron de vista. Van a buscar tus huellas.',
     ahiEsta: '¡Ahí está! ¡Es él!',
     aguaBorra: 'El agua borra tus huellas.',
     piedraBorra: 'En la piedra no quedan huellas.',
+    puebloBorra: 'Tus huellas se pierden entre las de todo el pueblo.',
     mataste: (cuentas) => 'Mataste a un alguacil. ' + cuentas,
     sinAlguaciles: (pueblo) => pueblo + ' se quedó sin alguaciles por unos días.',
     matasteSoldado: (cuentas) => 'Mataste a un soldado. ' + cuentas,
@@ -419,5 +491,43 @@ export const TC = {
     llegoNoticia: (pueblo, { recompensa, fama }) => 'La noticia llegó a ' + pueblo + '.' + (recompensa ? ' Recompensa +$' + recompensa : '') + (fama > 0 ? ' · Fama +' + fama : ''),
     vaAvisarACaballo: (pueblo) => 'Uno de ellos ensilla y sale al galope hacia ' + pueblo + ' a avisar a los alguaciles.',
     salenSoldados: (fuerte) => 'Tu fama llegó a ' + fuerte + ': salieron soldados a buscarte.',
+    // (🏘️ En el pueblo: world/ley.js, etapa 8.)
+    // 🧾 La multa (world/ley.js).
+    multaLlama: '"¡Eh, tú! Quieto ahí."',
+    multa: (tipo, monto) => (tipo === 'atropello' ? '"Casi matas a esa gente. Son $' + monto + '." [E] para pagar.' : '"Aquí no se galopa, forastero. Son $' + monto + '." [E] para pagar.'),
+    multaCartel: (monto) => 'MULTA: $' + monto,
+    multaPagar: (monto) => '[E] Pagar $' + monto,
+    multaPagada: (monto) => 'Pagas $' + monto + '. "Que no se repita."',
+    multaSinPlata: 'No tienes con qué pagar.',
+    noPagaste: (r) => 'No pagaste la multa. Tu recompensa sube $' + r + '.',
+    aCaballoPueblo: 'Los alguaciles corren a sus caballos. Vienen detrás de ti.',
+    // 🚧 El cerco (world/ley.js).
+    cerco: {
+      rodean: 'Los alguaciles te rodean: apuntan a la puerta y a las ventanas, y a la puerta de atrás.',
+      llegan: 'Llegó la patrulla a caballo. Se bajan para entrar a buscarte.',
+      salen: 'Salen más alguaciles de la oficina del sheriff, corriendo hacia aquí.',
+      // ⚖️ (Estás en la oficina misma: vienen por la calle.) (🐛 Juez: se llamaba `llegan` y pisaba el de la patrulla.)
+      lleganCalle: 'Llegan más alguaciles corriendo por la calle.',
+      // 🧨 El que prende la dinamita para tirarla por la ventana.
+      dinamita: '¡Sal de ahí o te volamos! Un alguacil prendió un cartucho de dinamita.',
+    },
+    partida: (pueblo) => 'En ' + pueblo + ' arman una partida para salir a buscarte.',
+  },
+  // 🎯 Los cazarrecompensas (CAZARRECOMPENSAS.md). (🔁 `varios`: "los hermanos Dade" va en plural —decía "los hermanos
+  // Dade tomó tu cartel"—.)
+  cazadores: {
+    tomo: (n) => 'Se corre la voz en los pueblos: ' + n + (varios(n) ? ' tomaron' : ' tomó') + ' tu cartel.',
+    vuelve: (n) => 'Se corre la voz: ' + n + (varios(n) ? ' volvieron' : ' volvió') + ' a tomar tu cartel.',
+    alto: (n) => n + ': «Se acabó. Ven conmigo y nadie sale herido.» ([H] para rendirte)',
+    fuego: (n) => '¡' + n + '! Vienen a matarte.',
+    emboscada: (n) => '¡Una emboscada! Son ' + n + '. Te estaban esperando.',
+    aCaballo: (n) => n + (varios(n) ? ' corren a sus caballos. Vienen' : ' corre a su caballo. Viene') + ' detrás de ti.',
+    huye: (n) => n + ' huye herido. Va a volver.',
+    jura: (n) => n + ' huye y jura que va a volver por ti.',
+    mataste: (n) => 'Mataste a ' + n + '.',
+    abandona: (n) => 'Dicen que ' + n + (varios(n) ? ' dejaron' : ' dejó') + ' de buscarte.',
+    teRemata: (n) => n + ' se acerca a rematarte.',
+    teLleva: (n) => n + ' te lleva preso.',
+    prueba: (n) => '[Prueba] Recompensa $200. ' + n + (varios(n) ? ' tomaron' : ' tomó') + ' tu cartel.',
   },
 };

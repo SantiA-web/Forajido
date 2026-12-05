@@ -84,12 +84,15 @@ export function danioEnColumna(golpe, col, victima) {
   if (g.puntos != null) return { puntos: g.puntos, zona: 'torso' };
   // 🛡️ (2026-11-28, la cobertura baja del campo, como la barra del tren: `g.baja(col)` dice si hay una delante. Agachado
   // y bien pegado, 'entero': no le pega ninguna. Si no, 'piernas': la que iba a las piernas pega en la cobertura.)
+  // (🛢️ `g.alTapar()`: la bala pegó en esa cobertura —un barril de pólvora revienta—.)
   const baja = g.baja && col ? g.baja(col) : null;
-  if (baja === 'entero') return { puntos: 0, zona: null, tapada: true };
+  if (baja === 'entero') { if (g.alTapar) g.alTapar(); return { puntos: 0, zona: null, tapada: true }; }
   const elegida = !!(g.deJugador && g.meta && col && enCuerpo(g.meta[0], g.meta[1], col));
   const b = { owner: g.deJugador ? 'player' : 'enemy', zonaElegida: elegida, zona: elegida ? zonaDeColumna(col, g.meta[1]) : null,
     apuntado: g.apuntado || 0, x: Math.max(0, Math.min(1, g.lejos || 0)), y: 0, x0: 0, y0: 0, rango: 1, caida: g.caida, factor: g.factor ?? 1 };
+  // (🎯 `g.zona`: la bala va a esa parte —el cazarrecompensas que te quiere vivo tira a las piernas—.)
+  if (!elegida && g.zona) b.zonaSorteada = g.zona;
   const r = danioDeBala(b, {}, victima, AZAR);
-  if (baja === 'piernas' && r.zona === 'piernas') return { puntos: 0, zona: 'piernas', tapada: true };
+  if (baja === 'piernas' && r.zona === 'piernas') { if (g.alTapar) g.alTapar(); return { puntos: 0, zona: 'piernas', tapada: true }; }
   return r;
 }

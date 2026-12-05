@@ -395,7 +395,8 @@ export const T = {
     keys: '[W A S D] MOVERSE     [E] USAR     [TAB] LA BANDA     [C] CALENDARIO     [L] EL LIBRO     [ALT+ENTER] PANTALLA COMPLETA',
     lejos: 'MEJOR NO ALEJARSE DE LA FOGATA',
     // 🧪 El atajo de prueba de los guardias (ver campScene.js). Sacarlo con él.
-    atajoCorreo: 'PRUEBA · [2] ESCOPETA · [3] WINCHESTER · [4] 1ª CLASE · [5] CUCHILLO · [6] SHERIFF · [7] TORMENTA (SHIFT: HUIDA)',
+    // (🔁 2026-12-02: sólo las armas, el cuchillo y, en el campo, la recompensa con un cazador.)
+    atajoCorreo: 'PRUEBA · [2] ESCOPETA · [3] WINCHESTER · [5] CUCHILLO · EN EL CAMPO, [9] RECOMPENSA Y CAZADOR',
     atajoArmaSi: (arma) => `PRUEBA: TIENES ${arma}`,
     atajoEscopetaSi: 'PRUEBA: TIENES LA ESCOPETA',
     atajoEscopetaNo: 'PRUEBA: VOLVISTE A TU ARMA',
@@ -995,6 +996,10 @@ export const T = {
       mujer: '"Tú no eres de aquí, ¿verdad?"',
       borracho: '"...y le dije que el oro estaba en el vagón de atrás."',
       chico: '"¿Es verdad que asaltaron el de las seis?"',
+      // (🚶 2026-12-02: los nuevos de Paso del Oro.)
+      vaquero: '"Si buscas trabajo, aquí no hay. Si buscas whisky, sí."',
+      tendera: '"El perista paga poco, pero no pregunta."',
+      minero: '"La mina de arriba se secó. Ahora todos esperan el tren."',
     },
     volver: 'Montas y vuelves al campamento.',
     /** 🛒 EL ALMACÉN (systems/comida.js): se compra y se vende comida por porciones. */
@@ -1848,6 +1853,10 @@ export const T = {
   prision: {
     titulo: 'LA CÁRCEL',
     tituloHorca: 'LA HORCA',
+    // 🎯 Te remató un cazarrecompensas que te quería muerto (CAZARRECOMPENSAS.md: "el final").
+    tituloMuerte: 'MUERTO',
+    subMuerte: (quien) => 'Te remató ' + quien + '. Cobrará tu cabeza en el pueblo.',
+    notaMuerte: 'Se termina aquí. Otro forajido empezará mañana, con las manos vacías.',
 
     // --- Salís ---
     subPago: 'Pagaste la fianza y te soltaron. La ley ya no te busca.',

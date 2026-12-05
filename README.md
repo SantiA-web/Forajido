@@ -170,6 +170,16 @@ Colt: queda en el cajón, y volver a él es abrirlo y elegirlo. Lo mismo con el
 acero y con los caballos en el poste. Ir hasta el pueblo es para conseguir algo
 nuevo, nunca para cambiarte de ropa.
 
+### Paso del Oro, dentro del campo
+
+El pueblo ya no es una pantalla aparte: está en el campo y se entra a caballo por la calle. Adentro de **la cantina,
+la oficina del sheriff, la armería, la casa de empeños y el establo se entra caminando**: el techo se levanta y
+adentro está su gente. `E` habla: el armero y el caballerizo te abren su tienda, el perista te compra lo que
+traes. La armería y el establo cierran de noche. Si estás debajo de un techo, se ve transparente.
+
+La ley del pueblo: dos alguaciles de día y Dagget, que sale cuando hay tiros; el telégrafo llama a las patrullas
+(`E` en el poste corta el cable). Los cazarrecompensas te buscan según tu recompensa.
+
 ### El pueblo (`F` en el caballo)
 
 Una calle de tierra, de día, más ancha que la pantalla: hay que recorrerla.

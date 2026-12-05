@@ -27,6 +27,7 @@ import { dibujarPersona, tendidoNuevo, dibujarAviso } from '../entities/figura.j
 import { aspectoDe } from '../entities/estiloNuevo/gente.js';
 import { ARMAS_GUARDIA } from '../data/armasGuardia.js';
 import { columnaDe, tocaCuerpo, enCuerpo, danioEnColumna } from './cuerpos.js';
+import { cartuchoDe, pasoDeEscape, reacciona, olvidar, huida, miraAlEsperar } from './huida.js';
 
 /**
  * `carretas` (world/carretas.js), `C` (CAMPO.carretas), `PROF`, `audio`, `decir`, `T` (TC.carreta),
@@ -34,7 +35,9 @@ import { columnaDe, tocaCuerpo, enCuerpo, danioEnColumna } from './cuerpos.js';
  * `herirJames(puntos, perdigon)`: le pega a James. `piedra(x0, y0, x1, y1, bala)`: si una piedra corta ese tiro;
  * `rocas(x0, y0, x1, y1)`: las piedras en ese rectángulo; `libre(x, y)`: si se puede estar ahí (los pies en y + 7).
  */
-export function crearEscopeteros({ carretas, C, PROF, audio, decir, T, james, herirJames, hoy = () => 0, piedra = () => null, rocas = () => [], libre = () => true, baja = null }) {
+export function crearEscopeteros({ carretas, C, PROF, audio, decir, T, james, herirJames, hoy = () => 0, piedra = () => null, rocas = () => [], libre = () => true, baja = null, mano = null,
+  cartuchos = null, radioCartucho = 0, reventarBaja = () => {} }) {
+  // (🥊 `mano`: el cuerpo a cuerpo del tren —world/manoAMano.js—. A pie, lo del golpe va en `e.bajado` —donde está—.)
   const G = C.guardias, M = carretas.POR_METRO;
   /** Lo de cada uno mientras se lo ve (no se guarda; muerto, sí: en el estado de la carreta, `esc`). */
   const gente = {};
@@ -123,10 +126,21 @@ export function crearEscopeteros({ carretas, C, PROF, audio, decir, T, james, he
    * detrás de la carreta".) Antes alcanzaba con que la línea en la pantalla tocara un punto del dibujo —la lanza, una
    * rueda—: se "escondía" parado en la punta de la lanza, del lado tuyo y a la vista.
    */
-  function detras(c, x, y, yo) {
+  function detras(c, x, y, yo) { return cajaEntre(c, x, y, yo.x, yo.y); }
+  /** La caja de la carreta en el suelo, en metros a lo largo (`a`) y a lo ancho (`b`) de ella. */
+  const locCaja = (c, px, py) => { const ex = (px - c.x) / M, ey = (py - c.y) / M / PROF; return [ex * c.dx + ey * c.dy, -ex * c.dy + ey * c.dx]; };
+  /** Si (x, y) cae dentro de la caja de la carreta `c`. */
+  function enCaja(c, x, y) {
+    const B = G.pie.reparo, [a, b] = locCaja(c, x, y);
+    return a > -B.atras && a < B.adelante && Math.abs(b) < B.ancho;
+  }
+  /**
+   * 🧱 Si la caja de la carreta `c` está entre (x0, y0) y (x1, y1), en el suelo. 🧨 (2026-12-04, Santi: "que la carreta lo
+   * tape": también para la dinamita —campoScene, `danioDeExplosion`— y para escapar de ella —`huyeCartucho`—.)
+   */
+  function cajaEntre(c, x, y, x1, y1) {
     const B = G.pie.reparo;
-    const loc = (px, py) => { const ex = (px - c.x) / M, ey = (py - c.y) / M / PROF; return [ex * c.dx + ey * c.dy, -ex * c.dy + ey * c.dx]; };
-    const [a0, b0] = loc(x, y), [a1, b1] = loc(yo.x, yo.y), da = a1 - a0, db = b1 - b0;
+    const [a0, b0] = locCaja(c, x, y), [a1, b1] = locCaja(c, x1, y1), da = a1 - a0, db = b1 - b0;
     let t0 = 0, t1 = 1;
     for (const [p, q] of [[-da, a0 + B.atras], [da, B.adelante - a0], [-db, b0 + B.ancho], [db, B.ancho - b0]]) {
       if (Math.abs(p) < 1e-9) { if (q < 0) return false; continue; }
@@ -382,8 +396,8 @@ export function crearEscopeteros({ carretas, C, PROF, audio, decir, T, james, he
     return Math.abs(dif) <= w;
   }
   /** Un paso derecho hacia (x, y): true si llegó. */
-  function recta(e, x, y, dt, esquiva = true) {
-    const dx = x - e.bajado.x, dy = (y - e.bajado.y) / PROF, d = Math.hypot(dx, dy), w = G.pie.velocidad * M * dt;
+  function recta(e, x, y, dt, esquiva = true, vel = G.pie.velocidad) {
+    const dx = x - e.bajado.x, dy = (y - e.bajado.y) / PROF, d = Math.hypot(dx, dy), w = vel * M * dt;
     if (d <= w) { pisar(e, { x, y }); return true; }
     const p = { x: e.bajado.x + (dx / d) * w, y: e.bajado.y + (dy / d) * w * PROF };
     // 🪨 (Si el paso cae en una piedra o una mata, lo rodea: prueba torciendo para un lado y para el otro, cada vez más.
@@ -398,6 +412,39 @@ export function crearEscopeteros({ carretas, C, PROF, audio, decir, T, james, he
     pisar(e, p);
     return false;
   }
+  /**
+   * 🧨 ESCAPAR DEL CARTUCHO (2026-12-04) *(Santi: "seguí con lo de huír del cartucho")*: el que está a pie y ve uno
+   * prendido que lo alcanzaría deja todo y corre a donde no llega (world/huida.js). True mientras escapa; 'fin' el
+   * cuadro en que el cartucho ya no está —vuelve a la carreta por el camino de siempre (`enCamino`)—.
+   */
+  function huyeCartucho(e, dt, cw = null) {
+    if (!e.bajado || !cartuchos || !(radioCartucho > 0)) return false;
+    const c = cartuchoDe(cartuchos(), { x: e.bajado.x, y: e.bajado.y, escape: e.escape }, radioCartucho, M, PROF);
+    if (!c) {
+      olvidar(e);
+      if (!e.escape) return false;
+      e.oculto = false;
+      e.escape = null; e.sitio = null; e.enCamino = true; e.via = null; e.salta = false; e.sube = false; e.t = 0;
+      return 'fin';
+    }
+    // (🔁 Jueces: tarda en darse cuenta; corre como todos —`huida.corre`—; al llegar, agachado y de espaldas si quedó
+    // cerca —`oculto`, para la explosión—.)
+    // (Ocupado: apuntándote o asomado para tirar.)
+    if (!reacciona(e, dt, 'escopetero', false, c, e.apunta > 0 || e.plan === 'asomarse' || e.plan === 'tirar', undefined, PROF, M, e.bajado)) return false;
+    const q = { x: e.bajado.x, y: e.bajado.y, escape: e.escape };
+    // (🧱 La carreta tapa la explosión: detrás de ella es un buen lugar —como una pared en el pueblo—; por adentro no se pasa.)
+    const carretaEntre = (x0, y0, x1, y1) => carretas.activas.find((cc) => !enCaja(cc, x0, y0) && !enCaja(cc, x1, y1) && cajaEntre(cc, x0, y0, x1, y1)) || null;
+    // (Para ponerse detrás de su carreta, prueba también rodearla: a cada punto del anillo, derecho o por una esquina.)
+    const rutas = () => {
+      if (!cw) return [];
+      const esquinas = [Math.PI / 4, -Math.PI / 4, 3 * Math.PI / 4, -3 * Math.PI / 4].map((th) => anillo(cw, th, 1.4));
+      return ANGULOS.flatMap((th) => { const p = anillo(cw, th, 1.15); return [[p], ...esquinas.map((k) => [k, p])]; });
+    };
+    const r = pasoDeEscape(q, c, dt, { radio: radioCartucho, M, PROF, pisa: (x, y) => libreAqui(null, { x, y }) && !carretas.activas.some((cc) => enCaja(cc, x, y)), paredEntre: carretaEntre, rutas, vel: huida().corre, mover: (_, x, y, t) => recta(e, x, y, t, true, huida().corre) });
+    e.escape = q.escape; e.camina = r === 'corre'; e.oculto = r === 'agachado'; e.apunta = 0;
+    if (!e.camina) e.mira = miraAlEsperar(e.bajado, c, e.oculto, PROF);
+    return true;
+  }
   /** Lo pone en `p`, mirando para donde se movió (y las piernas, lo que anduvo). */
   function pisar(e, p) {
     const mx = p.x - e.bajado.x, my = (p.y - e.bajado.y) / PROF, mov = Math.hypot(mx, my);
@@ -411,6 +458,10 @@ export function crearEscopeteros({ carretas, C, PROF, audio, decir, T, james, he
    */
   function cubrir(c, p, dt) {
     const yo = james(), e = gente[c.id], otro = e && e.bajado ? thDe(c, e) : null;
+    // 🧨 (Del cartucho, primero escapar; pasado, a cubrirse de nuevo.)
+    const hc = huyeCartucho(p, dt, c);
+    if (hc === true) return;
+    if (hc === 'fin') { p.meta = cubierto(c, p, yo, otro); p.t = 0; }
     if (!p.bajado) {
       // (🔁 Si estás de su lado, salta por el otro: antes bajaba siempre por el suyo y rodeaba media carreta a la vista.)
       p.th = thAsiento(deMiLado(c, yo, -1) ? 1 : -1); p.k = 1; p.fase = 0; p.t = 0;
@@ -440,6 +491,9 @@ export function crearEscopeteros({ carretas, C, PROF, audio, decir, T, james, he
   }
   /** El conductor que se cubría, de vuelta al pie de su asiento: true cuando llegó. */
   function volver(c, p, dt) {
+    // (🐛 Juez: volviendo al pescante, tampoco pasa al lado de un cartucho prendido.)
+    const hc = huyeCartucho(p, dt, c);
+    if (hc === true) return false;
     p.meta = { th: thAsiento(-1), k: 1 };
     p.camina = !andar(c, p, dt);
     return !p.camina;
@@ -505,8 +559,29 @@ export function crearEscopeteros({ carretas, C, PROF, audio, decir, T, james, he
       // 🔁 (Se calma: sentado, sin amenazas en `defensa.calma` segundos y tú a más de `defensa.suelta`. Antes quedaba
       // alerta para siempre: un tiro de caza lejos y te tiraba cada vez que pasabas.)
       if (!e.bajado && !nota && reloj - (e.ultima ?? reloj) > G.defensa.calma && d > G.defensa.suelta) { e.alerta = false; e.apunta = 0; continue; }
+      // 🧨 (A pie, un cartucho a la vista: primero escapar —ver `huyeCartucho`—; pasado, a cubrirse de nuevo.)
+      const hc = huyeCartucho(e, dt, c);
+      if (hc === true) continue;
+      if (hc === 'fin') { e.plan = 'cubrirse'; e.meta = reparo(c, e, yo); e.vuelve = false; }
       if (e.reaccion > 0) { e.reaccion -= dt; continue; }
       const A = ARMAS_GUARDIA[e.arma];
+      // 🔪 (Un golpe de frente lo dejó aturdido: ni tira ni se mueve un momento.)
+      if (e.bajado && e.bajado.aturdido > 0) { e.bajado.aturdido -= dt; e.camina = false; continue; }
+      // 🥊 (Le estás encima, a pie —world/manoAMano.js, el del tren—: sin balas te pega; con balas, pánico: se planta y
+      // te tira enseguida, más sucio.)
+      if (mano && e.bajado && mano.quemarropa(e.bajado, yo, e)) {
+        e.oculto = false; e.camina = false;
+        // (🔄 La recarga sigue aunque le estés encima; vacío, empieza.)
+        if (e.recarga > 0) { e.recarga -= dt; if (e.recarga <= 0) e.balas = A.cargador; } else if (e.balas <= 0) recargar(e, A);
+        if (mano.sinBalas(e)) { mano.pegar(e.bajado, yo, dt); e.mira = e.bajado.mira; continue; }
+        const p = pecho(c, e);
+        if (!p) continue;
+        e.mira = Math.atan2(yo.pecho - p.y, yo.x - p.x);
+        mano.panico.entra(e);
+        e.apunta += dt;
+        if (e.apunta >= mano.panico.espera(e, A)) { e.apunta = 0; mano.panico.tiro(e, A); tirar(c, e, p, yo, A, mano.panico.abre(A)); }
+        continue;
+      } else if (mano && e.bajado && (e.bajado.manoT > 0 || e.enPanico)) { mano.soltar(e.bajado); e.enPanico = false; }
       // 🔁 (2026-11-27, Santi: "recarga enfrente mío, lo que lo deja desprotegido".) A pie, la recarga avanza sólo escondido:
       // si tiene que moverse, la deja y la sigue cuando llega a cubierto. Antes empezaba a cargar al quedarse sin balas,
       // parado y a la vista.
@@ -627,11 +702,11 @@ export function crearEscopeteros({ carretas, C, PROF, audio, decir, T, james, he
     moverBalas(dt);
   }
 
-  function tirar(c, e, p, yo, A) {
+  function tirar(c, e, p, yo, A, abre = 0) {
     e.balas -= 1;
     e.tiros = (e.tiros || 0) + 1;
     if (e.balas <= 0 && !e.bajado) recargar(e, A);   // (a pie, recarga recién a cubierto)
-    soltar(p, Math.atan2(yo.pecho - p.y, yo.x - p.x), e.arma, { aPie: !!e.bajado, de: e.bajado ? null : c.id, punteria: G.punteria[e.arma], pies: e.bajado ? { x: e.bajado.x, y: e.bajado.y } : null });
+    soltar(p, Math.atan2(yo.pecho - p.y, yo.x - p.x), e.arma, { aPie: !!e.bajado, de: e.bajado ? null : c.id, punteria: G.punteria[e.arma] + abre, pies: e.bajado ? { x: e.bajado.x, y: e.bajado.y } : null });
   }
 
   /**
@@ -640,13 +715,14 @@ export function crearEscopeteros({ carretas, C, PROF, audio, decir, T, james, he
    * se le abre la bala (la escopeta, su abanico). También la usa la escolta (world/escolta.js).
    */
   // (🔁 Juez: `pies`, los pies del que tira —la cobertura baja se mide desde ahí, como la tuya—; si no, el pecho.)
-  function soltar(p, hacia, armaId, { aPie = false, de = null, punteria = 0.05, pies = null } = {}) {
+  // (🎯 `zona`: adónde va la bala —'piernas', el cazarrecompensas que te quiere vivo—; null, como siempre.)
+  function soltar(p, hacia, armaId, { aPie = false, de = null, punteria = 0.05, pies = null, zona = null } = {}) {
     const A = ARMAS_GUARDIA[armaId];
     audio.play(A.perdigones ? 'escopetazo' : 'rifleGuardia');
     // (🪨 `sx`, `sy`, `largo`, `alto`: para la piedra —ver `piedraEnElTiro` en scenes/campoScene.js—: siempre te tiran a ti.)
     const J = james(), largo = Math.hypot(J.x - p.x, J.pecho - p.y);
     // (`factor`: lo que pega cada perdigón; cuánto te saca lo decide `danioEnColumna` al llegar, como en el tren.)
-    const sale = (a, factor, perdigon) => balas.push({ x: p.x, y: p.y, vx: Math.cos(a) * A.velocidadBala, vy: Math.sin(a) * A.velocidadBala, recorrido: 0, alcance: alcanceDe(armaId), factor, perdigon, aPie, de, sx: p.x, sy: p.y, px: pies ? pies.x : p.x, py: pies ? pies.y : p.y, largo, alto: !aPie });
+    const sale = (a, factor, perdigon) => balas.push({ x: p.x, y: p.y, vx: Math.cos(a) * A.velocidadBala, vy: Math.sin(a) * A.velocidadBala, recorrido: 0, alcance: alcanceDe(armaId), factor, perdigon, aPie, de, zona, otro: true, sx: p.x, sy: p.y, px: pies ? pies.x : p.x, py: pies ? pies.y : p.y, largo, alto: !aPie });
     if (A.perdigones) {
       const id = ++perdigonId, medio = A.abanico / 2;
       for (let i = 0; i < A.perdigones; i++) sale(hacia + (i / (A.perdigones - 1) - 0.5) * 2 * medio + (Math.random() - 0.5) * medio / A.perdigones, A.factorPerdigon || 1, id);
@@ -672,7 +748,9 @@ export function crearEscopeteros({ carretas, C, PROF, audio, decir, T, james, he
       // (🛡️ La cobertura baja delante tuyo, como al guardia: ver `bajaDelante` en campoScene. Montado, por encima.)
       if (pega) {
         b.fin = true;
-        const r = danioEnColumna({ deJugador: false, lejos: b.recorrido / b.alcance, factor: b.factor, baja: baja && b.aPie ? (col) => baja(b.px, b.py, col) : null }, yo.columna, 'jugador');
+        const r = danioEnColumna({ deJugador: false, zona: b.zona, lejos: b.recorrido / b.alcance, factor: b.factor, baja: baja && b.aPie ? (col) => baja(b.px, b.py, col) : null,
+          // (🛢️ Si te tapaba un barril de pólvora, revienta: también con la bala de otro —2026-12-04, Santi: "la de todos"—.)
+          alTapar: () => reventarBaja('ley') }, yo.columna, 'jugador');
         // (🛡️ 2026-11-30: con de dónde tiró —sus pies—: si estás pegado a algo de su lado no te pega, y si te pega, la
         // marca del borde de la pantalla dice de dónde vino. Ver herirJames en campoScene.)
         if (r.tapada) audio.play('hitWall'); else herirJames(r.puntos, b.perdigon, { x: b.px, y: b.py });
@@ -795,7 +873,7 @@ export function crearEscopeteros({ carretas, C, PROF, audio, decir, T, james, he
       const e = gente[c.id];
       if (!e || !e.bajado || !enVista(e.bajado.x, e.bajado.y)) continue;
       out.push({ y: ordenJunto(c, e.bajado), draw: () => {
-        const nuevo = { arma: e.arma, empuna: e.oculto || e.camina ? 0 : 1, funda: false, aspecto: aspectoDe(e, 'guardia') };
+        const nuevo = { arma: e.arma, empuna: e.oculto || e.camina ? 0 : 1, funda: false, aspecto: aspectoDe(e, 'guardia'), ...(mano ? mano.pose(e.bajado) : {}) };
         if (e.oculto && !e.camina) nuevo.piernas = 'agachado'; else if (!e.camina) nuevo.piernas = 'quieto';
         const fig = dibujarPersona(r, { tipo: 'guardia', x: e.bajado.x, pies: e.bajado.y, angulo: e.mira, interior: true, luz: noche ? -1 : 0, fase: e.camina ? e.fase : null, modo: 'caminar', nuevo });   // (🔁 sin `/ 4`: patinaba)
         // (El tambor que se llena, sólo mientras carga de verdad: escondido. Caminando, la carga está en pausa.)
@@ -805,12 +883,12 @@ export function crearEscopeteros({ carretas, C, PROF, audio, decir, T, james, he
     return out;
   }
 
-  /** Las balas de ellos (rayitas, como las tuyas). */
-  function dibujarBalas(r) {
+  /** Las balas de ellos (rayitas, como las tuyas). `oculta(b)`: las que no se ven —por debajo de un techo del pueblo—. */
+  function dibujarBalas(r, oculta = null) {
     if (!balas.length) return;
     r.ctx.strokeStyle = '#f3e2a0'; r.ctx.lineWidth = 0.6;
     r.ctx.beginPath();
-    for (const b of balas) { r.ctx.moveTo(b.x - b.vx / 60, b.y - b.vy / 60); r.ctx.lineTo(b.x, b.y); }
+    for (const b of balas) { if (oculta && oculta(b)) continue; r.ctx.moveTo(b.x - b.vx / 60, b.y - b.vy / 60); r.ctx.lineTo(b.x, b.y); }
     r.ctx.stroke();
   }
 
@@ -832,6 +910,6 @@ export function crearEscopeteros({ carretas, C, PROF, audio, decir, T, james, he
     tiene, lleva, alertar, alcance, alcanceDe, oirTiro, actualizar, toca, apuntado, cubrir, loVe, subir, volver, vivo, herir, dibujarSentado, cosas, dibujarBalas, soltar,
     reiniciar() { balas = []; for (const k of Object.keys(gente)) delete gente[k]; quieto = 0; quietoEn = null; },
     /** Para probar desde la consola. */
-    get gente() { return gente; }, get balas() { return balas; }, aCubierto, tiroLimpio, detras,
+    get gente() { return gente; }, get balas() { return balas; }, aCubierto, tiroLimpio, detras, enCaja, cajaEntre,
   };
 }

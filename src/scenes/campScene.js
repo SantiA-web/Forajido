@@ -1136,63 +1136,9 @@ export function createCampScene(services) {
 
     // 🗑️ El atajo [1] al techo con jinetes ya no existe *(Santi: "quiero que
     // borres el atajo al techo")*.
-    /**
-     * 🧪 [4] TE LARGA ADENTRO DE UN VAGÓN DE PASAJEROS *(Santi: "construí un
-     * atajo para ir directo a un vagón de pasajeros")*, para ver el estilo nuevo
-     * ([F9]) sin cruzar el tren. Es un asalto normal: cuenta como cualquiera.
-     * 🔁 Ahora al vagón que se está dibujando: EL DE GUARDIAS, y el tren lo trae siempre (`forzarVagon`),
-     * y arrancás EN EL ENGANCHE DE ATRÁS, afuera (`pruebaEnganche`) *(Santi: "hacé un atajo para aparecer
-     * en el enganche anterior al vagón de guardias así me puedo meter en silencio para probarlo")*; antes
-     * primera clase (*"pon el atajo en el botón 4"*), el dormitorio y el comedor.
-     * 🔁 Ahora EL BLINDADO, y sus dos puertas de chapa se empujan como las de madera (`pruebaPuertas`)
-     * *(Santi: "que la puerta o no esté o que la atraviese fácilmente así puedo verlo por dentro")*.
-     *
-     * ⚠️ SACARLO antes de mostrar el juego, con los otros.
-     */
-    if (input.wasPressed('Digit4')) {
-      scenes.goTo('raid', { tipoTren: 'pasajeros', caballoEn: 1, pruebaVagon: 'blindado', forzarVagon: 'blindado', pruebaEnganche: true, pruebaPuertas: true });
-      return;
-    }
-    /**
-     * 🧪 [6] LO MISMO, PERO CON EL SHERIFF EN TU VAGÓN *(Santi: "hacé un atajo para
-     * aparecer con el sheriff en el tren de pasajeros así veo bien como quedó")*:
-     * el Sheriff y sus tres viajan en el vagón donde arrancás.
-     *
-     * ⚠️ SACARLO antes de mostrar el juego, con los otros.
-     */
-    /**
-     * 🧪 [7] LA TORMENTA *(Santi: "hacé un atajo para probar la tormenta, ponelo con el número 7")*: [7] el galope
-     * al lado del tren lloviendo, y Shift + [7] la huida lloviendo, con los cuatro jinetes (eligió "los dos").
-     * 🔁 Antes el [7] te ponía 950 de recompensa para el cazarrecompensas; Santi eligió reemplazarlo.
-     *
-     * ⚠️ SACARLO antes de mostrar el juego, con los otros.
-     */
-    if (input.wasPressed('Digit7')) {
-      if (input.isDown('ShiftLeft') || input.isDown('ShiftRight')) {
-        scenes.goTo('huida', { summary: { money: 400, kills: 0, outcome: 'escaped' }, jinetes: 4, prueba: true, clima: 'tormenta', arma: WEAPONS[gameState.weapon] });
-      } else {
-        scenes.goTo('ride', { tipoTren: 'pasajeros', clima: 'tormenta' });
-      }
-      return;
-    }
-    /**
-     * 🧪 [8] UN TREN CON LOS FRENOS ROTOS, arrancando EN EL VAGÓN QUE SE ESTÁ EDITANDO (el tren lo trae
-     * siempre: `forzarVagon`) *(Santi: "por el vagón que vayamos a editar quiero que el atajo 8 esté ocupado por ese
-     * vagón")*: hoy, EL TECHO: arrancás arriba del primer vagón de pasajeros, para ir viendo al jugador en el estilo
-     * nuevo. (La huida quedó en Shift+[7].)
-     *
-     * ⚠️ SACARLO antes de mostrar el juego, con los otros.
-     */
-    if (input.wasPressed('Digit8')) {
-      // (⛈️ Shift + [8]: el mismo techo, con tormenta.)
-      const clima = input.isDown('ShiftLeft') || input.isDown('ShiftRight') ? 'tormenta' : undefined;
-      scenes.goTo('raid', { tipoTren: 'pasajeros', caballoEn: 1, pruebaVagon: 'pasajeros', enTecho: true, prueba: true, clima });
-      return;
-    }
-    if (input.wasPressed('Digit6')) {
-      scenes.goTo('raid', { tipoTren: 'pasajeros', caballoEn: 1, pruebaVagon: 'pasajeros', jefeForzado: 'sheriff', pruebaSheriff: true });
-      return;
-    }
+    // 🗑️ 2026-12-02: fuera los atajos [4] (blindado), [6] (sheriff), [7] (tormenta) y [8] (el vagón en edición)
+    // *(Santi: "quiero que elimines todos los atajos y solo dejes los que te permiten ponerte otra arma y el cuchillo, y
+    // lo de la recompensa y los cazarrecompensa")*. Quedan [2], [3], [5] y, en el campo, [9].
     /**
      * 🧪 [2] TE PONE LA ESCOPETA SIN COMPRARLA *(Santi: "dejame un atajo para
      * equipármela sin tener que comprarla")*; otra vez [2], vuelve el arma que

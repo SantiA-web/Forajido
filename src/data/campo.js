@@ -150,12 +150,121 @@ export const CAMPO = {
   ley: {
     // (🐎 `choca`: el caballo de la ley con que choca James, medio largo y medio ancho en metros —con el cuerpo de James—.)
     // (`aparta`: cuánto más grande lo ven ellos para esquivar a James, que no pasen rozándolo.)
+    // (`libreLejos`: si no hay lugar libre a 18 m —adentro de una meseta—, se busca de a `paso` metros hasta `hasta`.)
+    libreLejos: { paso: 6, hasta: 300 },
     activa: true, vivoA: 160, salto: 30, choca: { largo: 1.4, ancho: 0.8, aparta: 1.8 },
     alguaciles: { base: 3, cuervo: [[0, 3], [75, 4], [150, 5], [250, 6]], larga: 'winchester', corta: 'revolver',
       velocidad: 0.95, trote: 0.45, merodea: { dias: 2, radio: 120, para: [6, 18] },
       fila: 3.5, tramo: 60, porCuadro: 4, trabado: 3, saltoSinCamino: 8, giro: 3, reponen: 3 },
     ve: { reconoce: [[25, 10], [75, 20], [150, 30], [250, 40]], cono: 1.2, siempre: 5, agachado: 0.5, tarda: 1.5, galope: 1.6, olvida: 0.4, acto: 60 },
     alto: { ventana: 3, cerca: 9 },
+    /*
+     * 🏘️ La ley adentro del pueblo (world/ley.js, etapa 8): de día, `guardia` alguaciles a pie (con la patrulla afuera,
+     * `afuera`). `paso`: a cuántos metros por segundo camina el de la ronda; `para`: cuántos segundos se para en cada
+     * punto; `gira`: cada cuántos segundos mira para otro lado el de la puerta; `miran`: a menos de esos metros te miran
+     * pasar; `pecho`: la altura de sus ojos, en metros (las paredes tapan); `monta`: si te alejas a más de esos metros
+     * peleando, corren a los caballos; `oyen`: un tiro a menos de esos metros los hace mirar, y la sospecha sube a
+     * `tiroSosp`; `acerca`: el que no tiene tiro desde lejos corre esos metros hacia ti, a otra esquina.
+     */
+    // (🔁 `afuera` 2, como `guardia`: siempre 5 en el pueblo con el sheriff —ver `dagget.oficina`— *(Santi: "Siempre 5")*.)
+    pueblo: { activa: true, guardia: 2, afuera: 2, paso: 1.3, para: [3, 8], gira: [2, 5], miran: 8, pecho: 1.5, monta: 45, oyen: 40, tiroSosp: 0.6, acerca: 12,
+      /**
+       * 🎖️ EL SHERIFF DAGGET Y LOS DE LA OFICINA (2026-12-03, etapa 4 del pueblo) *(Santi: "Dagget debería tener más vida,
+       * más habilidad, y algo que lo diferencie de alguaciles comunes. Le pondría 150, más puntería pero también más tiempo
+       * para apuntarte y que mantenga distancia. Por supuesto que tendría un Winchester"; y "vamos con todo" a mis cinco
+       * agregados)*. Está en la oficina; cuando los de guardia empiezan a tirar, a los `sale` segundos sale él y, con él,
+       * los alguaciles de la oficina: cuántos, según tu recompensa (`salen`: [desde $, cuántos]; uno menos si la patrulla
+       * anda afuera), la mitad enseguida y el resto `tanda` segundos después. Uno va a cerrar la salida del pueblo más
+       * cerca tuyo; el otro te rodea por un callejón; y así.
+       *  - Dagget: `vida`, `arma`; `punteria` (la de un alguacil con Winchester es 0,05: menos es mejor); `apunta`: cuántas
+       *    veces más tarda en apuntar —y se lo ve llevarse el Winchester al hombro—; `distancia`: se cubre a más de esos
+       *    metros de ti y, si te le acercas a menos de la mitad... más un poco, se va a otro reparo; tira de a un tiro y
+       *    cambia de reparo; no carga ni huye.
+       *  - Al salir grita "¡Suelta el arma!": por `avisa` segundos nadie tira y puedes rendirte ([H]).
+       *  - Mientras viva, manda: los de la oficina cierran y rodean. Si cae, se desarman: dejan de avanzar, se van al
+       *    reparo más lejos de ti que tengan cerca y esperan `sinJefe` veces más para asomarse. Muerto, no vuelve: lo de
+       *    `cuentas` y la marca `murio_dagget` para la historia.
+       */
+      // (🔁 `planta`: a menos de esos metros no se va a otro reparo —darte la espalda pegado a ti sería morir—: se planta
+      // y te tira ahí mismo *(Santi: "está en Dagget, siempre intenta escapar por más de que literalmente esté pegado a él")*.)
+      dagget: { activa: true, vida: 150, arma: 'winchester', punteria: 0.025, apunta: 1.6, distancia: 15, planta: 6, avisa: 3, sale: 1.5, tanda: 6,
+        // (🔁 `oficina`: cuántos salen con él, siempre —antes, según tu recompensa (`salen`, que queda sin usar)—. Los que
+        // mataste faltan hasta que los reponen.)
+        oficina: 2,
+        // 🏰 (LA FORTALEZA *(Santi, 2026-12-04: "el jugador puede ir, dispararle dos tiros al sheriff y matarlo muy rápido. Quiero que tenga un riesgo altísimo ir a disparar a la oficina del sheriff"; eligió la fortaleza con mis recomendaciones)*.) `adentro`: en su oficina no es lento —ya está detrás del escritorio,
+        // esperando—: `apunta` es cuántas veces tarda en apuntar lo de un alguacil común (afuera, `apunta` de arriba:
+        // 1,6). 🔁 `cuentas`: matarlo sale carísimo —de 100 y 15 a 300 y 40—: te pone de golpe en la franja de los
+        // soldados y de los cazadores grandes. No se le sube la vida: un sheriff que aguanta diez balazos se siente falso.
+        // `espera`: agachado detrás del escritorio, cuánto tarda en asomarse la primera vez.
+        // `asoma`: asomado, cuántos segundos queda a la vista antes de tirar (ya venía apuntando agachado). 🐛 Sin esto,
+        // en el simulador se asomaba, tiraba y se agachaba en el mismo instante: nadie podía tirarle nunca.
+        adentro: { apunta: 0.5, espera: 0.6, asoma: 0.6 },
+        salen: [[0, 1], [50, 2], [150, 3], [300, 4]], sinJefe: 2, cuentas: { recompensa: 300, fama: 40 } },
+      /**
+       * 🧾 LA MULTA (2026-12-02, etapa 2): por galopar en el pueblo a la vista de un alguacil, o por atropellar a alguien
+       * (lo vio él o se lo contó un vecino). El más cerca viene caminando a `paso` veces el suyo; a `habla` metros te
+       * dice cuánto (`montos`, en dólares) y tienes `espera` segundos para pagar con [E]. Si te vas a más de `lejos`
+       * metros o no pagas, la falta pasa a recompensa (`recompensa`) y te da el alto.
+       */
+      /**
+       * 🍺 ENTRAR A LA SALA (2026-12-03, etapa 5) *(Santi: "El Sheriff nunca entra a la cantina, ni él ni los de
+       * Winchester. Si hay uno de escopeta se prioriza ese y sino uno de revólver. Entra uno a ver, si no lo matan rápido,
+       * entra otro con él. Si justo aparece el jugador disparando buscan rápidamente una cobertura, sino la hay tiran una
+       * ráfaga rapidísima")*. Para cualquier pelea a pie en el pueblo (los de guardia, los cazadores con los suyos):
+       *  - `nunca`: las armas de los que no entran (Dagget tampoco). Se elige primero escopeta o recortada; si no, revólver;
+       *    entre iguales, el más cerca.
+       *  - `primero`: segundos desde que entraste hasta que entra el primero. `segundo`: si a los tantos segundos adentro
+       *    sigue vivo, entra otro con él (nunca más de dos). `reintenta`: si matan a uno, lo que esperan para mandar otro.
+       *    `tarda`: si en tantos segundos no avanzó ni un metro hacia la puerta (algo lo trabó), lo deja.
+       *  - Al entrar, si te tiene a la vista, o si estando adentro le tiras y te ve: un reparo de la sala a menos de
+       *    `reparo` metros (corre ahí); si no hay, la ráfaga de los guardias del tren contra una puerta: `apunta` segundos
+       *    y suelta lo de `rafagaPanico` de su arma (si no tiene, `rafaga`), al ritmo de su arma (`rafagaPausa`, nunca
+       *    menos de 0,12 s), con `punteria` (sucia: la de un revólver es 0,07). `reaccion`: segundos que cuenta un tiro tuyo
+       *    como "recién".
+       *  - `linea`: nadie de la ley tira si hay un vecino (o uno de los suyos) a menos de esos metros de la línea del tiro.
+       */
+      sala: { activa: true, nunca: ['winchester'], primero: 2, segundo: 4, reintenta: 10, tarda: 4, reparo: 3, apunta: 0.25,
+        rafaga: 5, punteria: 0.16, reaccion: 0.6, linea: 0.8 },
+      /**
+       * 🚧 EL CERCO (2026-12-03) *(Santi: "deberían rodear el edificio, poné que en el pueblo hayan 5 alguaciles incluyendo al sheriff. Tres se quedan en la puerta principal, cada uno pone en su mira a un orificio (puerta, y dos ventanas), cuando ven movimiento dentro automáticamente empiezan a disparar, con puntería sucia y gatillo veloz. Los otros dos tienen en la mira la puerta de atrás. Si no hay movimiento esperan a que vengan los tres jinetes, se bajan y de ahí van entrando. Si hay civiles dentro, los alguaciles son más precavidos con las ráfagas")*. Cuando te metes en una sala peleando con los del pueblo:
+       *  - Los puestos: uno frente a cada hueco del frente —la puerta y las ventanas— a `frente` metros, y dos detrás de
+       *    la puerta de atrás, a `atras` metros y `lado` metros a cada costado. Los de arma larga (y Dagget) van adelante;
+       *    los de revólver, atrás. Si cae uno, el que esté libre va a su lugar.
+       *  - Desde su puesto miran su hueco: si te ven, tiran a los `gatillo` segundos y después al ritmo de su arma
+       *    (`rafagaPausa`, nunca menos de 0,12 s), con `punteria` sucia.
+       *  - La patrulla: `jinetes` (si está en el pueblo, salen corriendo de la oficina a los `salen` segundos; si andaba
+       *    afuera, llegan a caballo en `vuelven` segundos por la entrada más cerca, se bajan al costado del edificio a
+       *    `bajan` metros del frente, uno cada `entre` metros). Los de revólver entran como en `sala`.
+       *    Sin patrulla (la mataste, o duerme afuera), a los `sinJinetes` segundos entran los de revólver de los puestos.
+       *  - `civiles`: con gente del pueblo adentro: el primer tiro a `apunta` s, los siguientes cada `pausa` s, con
+       *    `punteria` limpia; la ráfaga de los que entran, de `rafaga` balas como mucho. Y nunca con uno en la línea.
+       */
+      // (🔁 `frente` 4,5: a 8 m ya está la casa de enfrente —la calle es angosta—.)
+      // (🔁 `atras` 0,8: detrás de la cantina hay un callejón de 2 m, y después otra casa.)
+      // (🔁 La patrulla que está en la oficina viene CORRIENDO, no a caballo: está en el mismo pueblo *(Santi: "la patrulla cuando viene al pueblo viene bugueada, como que su caballo se mueve rapidísimo. Además, si yo estoy en el pueblo no tiene sentido que vengan a caballo si están dentro del pueblo estos tipos")*.
+      // Salen a los `salen` segundos —agarran los rifles y salen—. A caballo vienen sólo los que andaban afuera, a la
+      // velocidad de los alguaciles del campo. 🗑️ `ensillan` y `galope`.)
+      // 🧨 `dinamita` (2026-12-03, Santi eligió "sólo sin civiles"): atrincherado `espera` segundos en la sala sin gente
+      // del pueblo adentro, uno de los de adelante grita, prende un cartucho (`prende` segundos en la mano, a la vista) y
+      // lo tira por su hueco; otro cada `cada` segundos, como mucho `max`. Si lo matas o lo tumbas con el cartucho
+      // prendido, se le cae a los pies. 🔁 (Juez de realismo: `prende` 1,6 → 1,0 —con 1,6 caía con menos de un segundo
+      // de mecha y no había cómo zafar—; `max` 2 → 3, y ahora por día, no por cerco: entrar y salir no lo reinicia.
+      // `error`: no te la clava en las botas: cae a un 12 % de la distancia, para cualquier lado. `lejos`: si entró un
+      // civil con el cartucho ya prendido, lo tira para la calle, a esos metros.)
+      // 📟 `telegrafo` (2026-12-04, Santi: "siento que es muy fácil matar a todos en el pueblo e irme. Creo que deberían
+      // llegar jinetes más rápido de otros lugares y apretarme más"; eligió el telégrafo): a los `manda` segundos de
+      // empezar los tiros con la ley en el pueblo, la oficina telegrafía; de los `tandas` pueblos más cerca sale su
+      // patrulla —cuántos, según tu recompensa, como siempre (`alguaciles.cuervo`)—. La primera llega a los `primera`
+      // segundos del telegrama y cada otra `entre` segundos después. (A galope, de Piedra Roja son ~2,5 minutos: los que
+      // llegan antes es porque ya andaban por el camino —salen de un punto del camino, fuera de la vista—.) Una vez por día.
+      // (✂️ `corte`: cortar el cable es un crimen *(Santi, 2026-12-04: "poné que cortar el telégrafo sea un crimen")*: el
+      // honor baja siempre; la recompensa y la fama, si alguien te vio —un alguacil en el acto, o un vecino que corre a
+      // contarlo—. Como robar: sin sangre, menos que matar.)
+      telegrafo: { manda: 6, primera: 45, entre: 30, tandas: 3, corte: { honor: -5, recompensa: 25, fama: 2 } },
+      cerco: { activa: true, dinamita: { espera: 20, prende: 1.0, cada: 14, max: 3, error: 0.12, lejos: 3 }, frente: 4.5, atras: 0.8, lado: 1.5, gatillo: 0.3, escalon: 0.12, punteria: 0.16, jinetes: 3, salen: 3, vuelven: 20,
+        bajan: 4, entre: 2.5, sinJinetes: 30, civiles: { apunta: 0.8, pausa: 0.9, punteria: 0.04, rafaga: 2 } },
+      // (`ve`: a cuántos metros un alguacil te ve galopar.)
+      multa: { montos: { galope: 5, atropello: 20 }, paso: 1.8, habla: 2.5, espera: 12, lejos: 14, recompensa: 10, ve: 25 } },
     vigila: { dura: 20, lejos: 14, olvida: 240 },
     pelea: { vista: 100, olvidan: 2, cerca: 8, lejos: 20, dentro: 0.8, orbita: 0.25, separa: 1.2, aparta: 1.2, esquiva: 4, giro: 3, punteria: { quieto: 0.05, andando: 0.12 }, despiertan: 2 },
     cuentas: { recompensa: 15, fama: 3 },
@@ -176,6 +285,62 @@ export const CAMPO = {
     // dinamita los despierta; `despiertaEn`: segundos que tardan.)
     fogon: { radio: 2.6, caballos: 5, entreCaballos: 3.2, cama: { de: -0.66, a: 0.98, arriba: 0.26, abajo: 0.3, cabeza: -0.36, torso: 0.24 },
       oyen: { tiro: 60, dinamita: 150 }, despiertaEn: 0.4 },
+  },
+
+  /**
+   * 🎯 LOS CAZARRECOMPENSAS (2026-12-01; manda CAZARRECOMPENSAS.md, en la raíz; world/ley.js, "etapa 7") *(Santi:
+   * "distintos cazarrecompensas, con nombre y apellido, distintas armas y habilidades, distintos métodos")*. Andan
+   * con la maquinaria de la ley (de lejos, de cerca, de noche, las huellas, la pelea), pero los manda la recompensa.
+   *  - `franjas` (las de Santi: "200, 350, 600, 900"; a los $1.000 llega Cole): cada mañana, en la franja k, la
+   *    chance `toma[k]` de que uno tome tu cartel, y hasta `aLaVez[k]` cazándote a la vez.
+   *  - `pesos`: con `muchasMuertes` muertes de tu mano o más, el que te quiere muerto pesa `doble`; el que huyó y
+   *    vuelve pesa `vuelve`.
+   *  - `abandona`: días sin verte, y deja de buscarte. `huyeCon`: vida con la que huyen los que huyen (la primera
+   *    vez); vuelven a los `vuelveEn` días (de… a…), con `vuelveConVida`.
+   *  - `remata`: si caés y uno que te quiere muerto pelea a menos de estos metros, te remata: el final.
+   *  - `piernas`: los que te quieren vivo, la chance de que la bala vaya a las piernas.
+   *  - `cuentas`: matar a uno no es un crimen (no son la ley): sólo fama.
+   *  - `esperas`: dónde vas seguido (el agua, tu campamento, los pueblos, el puesto, la granja, la mina…); a menos de
+   *    `cerca` metros del borde de uno, una visita por día (se mira cada `cada` s). Te esperan a `borde` metros más
+   *    allá de su radio, del lado de por donde vienes.
+   *  - `pie`: los que esperan, a pie y escondidos *(Santi: "que los Dade esperen de pie y escondidos")*: buscan
+   *    reparo a menos de `busca` metros: primero adentro de una mata (los pies `enMata` unidades antes que los de la
+   *    mata, que lo tapa), si no `detras` metros atrás de una piedra o tronco; a `separa` metros entre ellos; los caballos atados `caballos` metros a un costado (y `atrasCaballos` hacia el lugar), a `entreCaballos` uno del otro. Pelean como los
+   *    bandidos de los campamentos (`reaccion`, `escondido`, `asoma`, `rafaga`, `asomadoMax`, `pecho`, `punteria`…;
+   *    `corre` en m/s; el que no te alcanza desde su reparo `sinTiro` veces y estás a menos de `carga` metros, sale a
+   *    buscarte —`rapido`, `cargaMax`, `llega`— y después se cubre en el reparo más cerca, a menos de `salto`). Si te alejas a más de `monta` metros o no te ven `olvidan` segundos, corren a los caballos
+   *    (`montaMax` segundos como mucho) y te persiguen.
+   *  - `lista`: cada cazador. `quiere`: 'vivo' o 'muerto'; `metodos`; `huye`; `negocia` (todavía no se usa);
+   *    `hombres` con su `arma` y su `aspecto` (la gente del tren, sin dibujos nuevos); `pista`: a qué parte del galope
+   *    sigue tus huellas (la ley, a 0,6); `espera`: días en cada aguada; `venganza`: días hasta que vuelve el hermano.
+   */
+  cazadores: {
+    activa: true,
+    franjas: [200, 350, 600, 900], toma: [0.2, 0.3, 0.4, 0.5], aLaVez: [1, 1, 2, 2],
+    pesos: { muchasMuertes: 5, doble: 2, vuelve: 3 },
+    // (`emboscada`: a cuántos metros salen los que te esperan.)
+    abandona: 4, huyeCon: 30, vuelveEn: [2, 4], vuelveConVida: 70, remata: 60, piernas: 0.8, emboscada: 35,
+    cuentas: { fama: 4 }, esperas: { cerca: 40, cada: 2, borde: 15 },
+    pie: { activa: true, busca: 25, detras: 1.5, enMata: 3, separa: 4, caballos: 30, entreCaballos: 3, atrasCaballos: 8, monta: 45, olvidan: 6, montaMax: 10, corre: 3.4,
+      reaccion: 0.7, escondido: [1.0, 2.4], herido: 1.0, asoma: 1.3, rafaga: 2, primerTiro: 0.4, asomadoMax: 2.0, apuntar: 1, pecho: 1.25,
+      sinTiro: 3, carga: 30, rapido: 1.25, cargaMax: 4, llega: 0.75, salto: 8,
+      punteria: { revolver: 0.07, escopeta: 0.06, recortada: 0.07, winchester: 0.05 } },
+    lista: {
+      // 🎯 Eli Pruitt, "el Chico": el rastreador joven que te quiere vivo.
+      pruitt: { nombre: 'Eli Pruitt', franja: 200, quiere: 'vivo', metodos: ['rastreador'], huye: true, negocia: true, pista: 0.85,
+        hombres: [{ nombre: 'Eli Pruitt', arma: 'winchester', aspecto: { piel: 'clara', pelo: 'rubio', peinado: 'corto', sombrero: 'curvo', colorSombrero: 'marron',
+          barba: 'afeitado', ropa: 'tiradores', cuerpo: 'flaco', panuelo: 'rojo', arremangada: true, chaqueta: false } }] },
+      // 🎯 Los hermanos Dade: te esperan, a pie y escondidos, adonde vas seguido, y te quieren muerto.
+      dade: { nombre: 'los hermanos Dade', franja: 200, quiere: 'muerto', metodos: ['banda', 'espera'], huye: false, negocia: false, espera: 1.5, venganza: 3,
+        hombres: [
+          { nombre: 'Tom Dade', hermano: true, arma: 'escopeta', aspecto: { piel: 'media', pelo: 'negro', peinado: 'costado', sombrero: 'curvo', colorSombrero: 'negro',
+            barba: 'completa', ropa: 'chaleco', cuerpo: 'anchos', panuelo: 'pardo', arremangada: false, chaqueta: false } },
+          { nombre: 'Abe Dade', hermano: true, arma: 'recortada', aspecto: { piel: 'media', pelo: 'negro', peinado: 'corto', sombrero: 'bombin', colorSombrero: 'marron',
+            barba: 'bigote', ropa: 'camisa', cuerpo: 'gordito', panuelo: 'ocre', arremangada: true, chaqueta: false } },
+          { nombre: 'un peón de los Dade', arma: 'winchester', aspecto: { piel: 'oscura', pelo: 'castano', peinado: 'pelado', sombrero: 'paja',
+            barba: 'patillas', ropa: 'camisa', cuerpo: 'normal', panuelo: 'verde', arremangada: true, chaqueta: false } },
+        ] },
+    },
   },
 
   /**
@@ -402,6 +567,118 @@ export const CAMPO = {
   alcance: 70,
   radios: { campamento: 200, granja: 230, mina: 260, pueblo: 330, rennick: 420 },
 
+  /**
+   * 🏘️ EL PUEBLO DENTRO DEL CAMPO (2026-12-01, etapa 2 del plan; world/pueblo.js) *(Santi: "arrancá con el pueblo. Es
+   * importante que tenga buenas colisiones")*. Por ahora sólo el que existe (`id`), con el plano de noviembre
+   * (data/puebloNuevo.js) puesto en el mundo con su esquina de arriba a la izquierda en `origen` (unidades del campo) y
+   * agrandado `escala` veces (🔁 era 1: *"las estructuras tienen que ser más grandes, tené en cuenta que el personaje
+   * mide 1,80"*; James mide 21 unidades): la calle principal cae sobre el Camino de la Granja, que entra por el oeste, y
+   * su punta del este, sin casas, sobre la bajada del camino a la estación.
+   *  - `caja`: medio ancho y medio alto (en unidades de la pantalla, desde los pies) de lo que choca contra las paredes:
+   *    a pie, angosto (entras en los callejones); a caballo, más ancho (por los caminos sí, por los callejones no).
+   *  - `sinPiedras`: unidades alrededor del pueblo sin piedras ni matas del campo.
+   *  - `balaFrente`: las balas se paran en el frente de un edificio esas unidades adentro (la bala va a la altura del
+   *    pecho del que tira: así le pega al jinete parado pegado a la pared).
+   *  - `puerta`: a cuántas unidades de una puerta (de los pies) se puede usar. A caballo no se entra: te dice que bajes.
+   *  - `palenques`: dónde se atan los caballos (x del medio, y de los pies, ancho; en unidades del plano). Chocan.
+   *  - `vecinos`: la gente del pueblo de antes, caminando su tramo (puntos del plano) ida y vuelta, a `vel` unidades
+   *    por segundo; se paran si estás a menos de `para`. El chico vende el diario.
+   */
+  pueblo: {
+    activa: true, id: 'pasodeloro', origen: [35314, 11635], escala: 1.6,
+    // (⚖️ Por dónde va y viene el alguacil que recorre la calle principal —en el plano—: world/ley.js, la etapa 8.)
+    // (🔁 2026-12-02: de 214 a 216, para no rozar los barriles de la vereda.)
+    ronda: [[100, 216], [430, 216], [720, 216], [1010, 216]],
+    // (🐴 Entre dos caballos atados en un palenque, en unidades: más o menos un largo de caballo.)
+    entreCaballos: 34,
+    caja: { pie: [4, 2], montado: [12, 4] }, sinPiedras: 80, puerta: 14, balaFrente: 10,
+    // (🔁 2026-12-02: más pegados a la vereda, con la calle más angosta: entre la ronda de los alguaciles y el carril de
+    // los jinetes.)
+    // (🔁 2026-12-03: el de la cantina, corrido a la izquierda: con la puerta nueva en el medio, quedaba delante de ella.)
+    palenques: [[70, 218, 40], [430, 218, 22], [835, 218, 30]],
+    // (🚶 2026-12-02, etapa 2: `horas`, las partes del día en que anda afuera —0 mañana, 1 tarde, 2 noche, 3
+    // madrugada—; `casa`, la puerta donde se mete —al terminar su hora o cuando hay tiros—. Los tres últimos, nuevos.)
+    vecinos: [
+      { id: 'viejo', tramo: [[110, 218], [205, 218]], vel: 9, horas: [0, 1], casa: 'establo' },
+      { id: 'mujer', tramo: [[300, 230], [392, 230], [392, 323], [560, 323]], vel: 14, horas: [0], casa: 'casa1' },
+      { id: 'borracho', tramo: [[430, 231], [506, 231]], vel: 6, horas: [1, 2, 3], casa: 'cantina' },
+      // (🔁 2026-12-02: la vuelta de abajo, de 262 a 252: ahí ahora hay barriles contra los fondos.)
+      { id: 'chico', tramo: [[560, 230], [740, 230], [740, 237], [600, 237]], vel: 22, horas: [0, 1], casa: 'casa1' },
+      { id: 'vaquero', tramo: [[150, 225], [300, 225], [300, 229], [420, 229]], vel: 12, horas: [1, 2], casa: 'cantina' },
+      { id: 'tendera', tramo: [[600, 226], [700, 226], [700, 232], [860, 232]], vel: 10, horas: [0, 1], casa: 'perista' },
+      { id: 'minero', tramo: [[880, 232], [1040, 232]], vel: 11, horas: [0, 1, 2], casa: 'perista' },
+    ],
+    para: 22,
+    /**
+     * 🛢️ Las cosas de la calle (data/puebloNuevo.js, COSAS), etapa 1 de pulir el pueblo:
+     *  - `medidas`: medio ancho (r) y alto del frente, en unidades, de las que no son de los campamentos.
+     *  - `agua`: cuánto pierde por segundo cada agujero (del barril lleno = 1) y el charco: cuánto crece por segundo y
+     *    hasta qué medio ancho (unidades). Un agujero pierde mientras el agua está más arriba que él.
+     *  - `polvora`: a los cuántos segundos explota el barril de pólvora de un tiro, y uno que alcanza otra explosión.
+     *  - Lo roto vuelve al otro día (lo reponen).
+     */
+    cosas: {
+      medidas: { pila: { r: 8, alto: 17 }, bebedero: { r: 13, alto: 8 } },
+      agua: { fuga: 0.04, charco: { crece: 2, max: 11 } },
+      polvora: { demora: 0.35, cadena: 0.2 },
+    },
+    /**
+     * 🚶 LA GENTE VIVA (2026-12-02, etapa 2) *(Santi: "los civiles y la gente que pasa por la calle debería sentirse más
+     * viva y reaccionar a disparos, a choques con mi caballo")*, en metros y segundos (world/vecinos.js):
+     *  - `oyen`: a cuántos metros les llega un tiro tuyo (o una explosión, el doble). Más cerca que `agacha`, se tiran al
+     *    suelo `agachados` segundos antes de correr. Después corren a su casa a `corre` veces su paso y se meten; salen
+     *    cuando pasaron `vuelven` segundos sin tiros.
+     *  - `arma`: con el arma en la mano a menos de esos metros, se paran y te miran; si les apuntas (la mira a menos de
+     *    `apuntado` metros de ellos), corren.
+     *  - `caballo`: a caballo, a menos de `choca` metros: al galope los tiras (`golpe` de vida, `caido` segundos en el
+     *    suelo; después corren) y es falta; al trote, se apartan de un salto `salto` metros. Al galope se apartan solos
+     *    si te ven venir a menos de `esquiva`.
+     *  - `ven`: a cuántos metros vio lo que hiciste un vecino. El que vio un crimen o una falta corre a la oficina del
+     *    sheriff a `corre`; si llega, avisa (si lo matas antes, no).
+     *  - `vida`: 100, como todos *(memoria: vida igual que en el tren)*; no tienen arma: un tiro los mata.
+     *  - 🙌 `robo` (2026-12-02) *(Santi: "al apuntarle directamente a un civil, este levante las manos y podás robarle")*:
+     *    si le apuntas a menos de `manos` metros, levanta las manos y se queda quieto (los de alrededor corren). Mientras
+     *    la mira siga a menos de `sigue` metros de él y tú a menos de `lejos`, no se mueve; si no, a los `suelta` segundos
+     *    sale corriendo (si le robaste, a la oficina del sheriff). A pie y a menos de `alcance` metros, [E] le roba lo que
+     *    lleva (`plata`, en dólares, según quién es; una vez por día), y es un crimen: `recompensa` y `fama` cuando la ley
+     *    se entere, `honor` en el acto. Otra vez [E], el culatazo: queda desmayado `culatazo.dura` segundos y al despertar
+     *    se va a su casa sin contar nada (si otro lo vio, ése sí cuenta). Los jinetes de paso, uno de cada `saca`, no
+     *    levantan las manos: sacan el revólver y pelean como un alguacil a pie (world/ley.js, `pistolero`).
+     */
+    /**
+     * 🐎 LOS JINETES DE PASO (etapa 2): de día, cada `cada` segundos (si hay menos de `max`), llega uno a caballo por
+     * una punta de la calle (al trote, `trote` unidades por segundo), ata el caballo en el palenque más cerca de adonde
+     * va (`destinos`), entra, se queda `adentro` segundos y se va. Con tiros: el montado se va al galope (`galope`); el
+     * de a pie corre a su caballo. Los caballos atados a menos de `espanta` metros de un tiro se sueltan con chance
+     * `suelta` y se van solos al galope (el dueño, después, se va caminando).
+     *  - `descarga`: el de la carreta del almacén, de mañana: va y viene con un cajón al hombro (`vel`, unidades por
+     *    segundo; `carreta` y `puesto`, en el plano).
+     */
+    jinetes: { cada: [30, 70], max: 2, trote: 55, galope: 142, adentro: [25, 60], destinos: ['cantina', 'armeria', 'establo', 'almacen'],
+      espanta: 30, suelta: 0.6, descarga: { vel: 14, carreta: [306, 231], puesto: [331, 213] } },
+    gente: { oyen: 45, agacha: 10, agachados: [1.5, 3], corre: 2.6, vuelven: 45, arma: 6, apuntado: 1.6,
+      caballo: { choca: 1.1, golpe: 35, caido: 3, salto: 1.6, esquiva: 7 }, ven: 30, vida: 100,
+      robo: { manos: 8, sigue: 2.5, lejos: 12, suelta: 2, alcance: 2.2, asusta: 15, recompensa: 10, fama: 1, honor: -8,
+        plata: { vecino: [3, 15], tendera: [10, 30], jinete: [12, 35] }, culatazo: { dura: 90, honor: -3 }, saca: 0.25 },
+      /**
+       * 🔫 LOS DE LA CANTINA QUE PELEAN (2026-12-03; quién, en data/adentro.js). Con un tiro adentro —o un robo, o un
+       * muerto— y tú en la sala, los que se animan sacan el arma: `saca` segundos con el arma en la mano, todavía baja
+       * (la seña: se ve venir), y después pelean como un alguacil a pie, con 100 de vida y el daño por zonas, pero con
+       * `punteria` veces peor puntería y sin salir a buscarte. Si sales de la sala y no vuelves en `olvidan` segundos,
+       * lo dejan. El cantinero (`barra`): agachado detrás de la barra mientras le apuntas; si no, se levanta, apunta
+       * `apunta` segundos y tira los dos caños seguidos; se agacha, recarga, espera `espera` y otra vez. Si le apuntas
+       * antes del primer tiro, se vuelve a agachar. Muerto uno que te tiraba *(Santi eligió: "como combatiente")*:
+       * `muerte` (honor siempre; la recompensa y la fama, sólo si alguien lo vio).
+       */
+      // 🔁 (Juez: `punteria` 1,6 → 2,6 y `escalon`: con fama 0 te sacaban 140 a 170 de daño en 10 s; ahora se parece a
+      // un tiroteo con civiles asustados.) `provocar`: tu primer tiro en una sala con gente *(Santi eligió: "el primer
+      // tiro es un crimen")* —no cuenta si en los últimos `calma` segundos ya había tiros—.
+      armados: { activa: true, saca: [0.6, 1.1], escalon: 0.5, punteria: 2.6, olvidan: 8,
+        provocar: { honor: -10, recompensa: 50, fama: 3, calma: 3 },
+        barra: { apunta: 0.55, espera: [0.9, 1.8], agacha: 0.6, arribaMax: 2.5 },
+        muerte: { honor: -5, recompensa: 15, fama: 3 } } },
+  },
+
   /** Las cosas del suelo: piedras, matas, cactus (como la huida), por celda, siempre las mismas en el mismo lugar. */
   obstaculos: { celda: 170, max: 2, lejosDeLugares: 420, lejosDeVias: 60, lejosDeRelieve: 120,
     /**
@@ -445,8 +722,30 @@ export const CAMPO = {
   // `pierde`: la parte de la carga de una carreta que se pierde al volarla; `restos`: los pedazos tirados duran `dura`
   // segundos y se desvanecen los últimos `desvanece`.)
   dinamita: { activa: true, rompe: 30, pierde: 0.5, restos: { dura: 30, desvanece: 3 }, lleva: 2, max: 3, mecha: 3.0, alcance: 110, velocidad: 190, mata: 42, lastima: 72, borde: [60, 20],
-    rebote: 6, mano: 12, manoMontado: 22, arco: { alto: 0.3, minimo: 8, montado: 10 },
-    humo: { radio: 50, sube: 22, infla: 0.3, desarma: 1.0, dura: 2.8, fuego: 0.35 }, destello: 0.15 },
+    // (🧱 `rebotePared`: contra una pared del pueblo rebota más lejos que contra una piedra —unidades—.)
+    rebote: 6, rebotePared: 14, mano: 12, manoMontado: 22, arco: { alto: 0.3, minimo: 8, montado: 10 },
+    humo: { radio: 50, sube: 22, infla: 0.3, desarma: 1.0, dura: 2.8, fuego: 0.35 }, destello: 0.15,
+    /**
+     * 🏃 HUIR DEL CARTUCHO (2026-12-04, world/huida.js; *Santi: "seguí con lo de huír del cartucho"*). Igual para todos.
+     *  - `reaccion`: segundos hasta darse cuenta, por clase de gente (sorteado entre los dos); `sentado`, más.
+     *    Con tu cartucho *(Santi: "que el tiempo de reacción sea lo que decida si va a matar o no")*: `vio` —te vio
+     *    prenderlo de pie, a menos de `vePrender` metros: lo esperaba— le resta; `noVio` le suma; `ocupado` —apuntando
+     *    o en medio de una ráfaga— le suma. Nunca menos de `minimo`.
+     *  - `corre`: metros por segundo escapando, todos. `margen`: segundos que quiere de sobra al llegar; un lugar al
+     *    que no llega antes de la mecha no sirve. `alPiso`: con menos mecha que esto, al piso donde esté.
+     *  - `ve`: metros de más (sobre lo que lastima) a los que un cartucho ya le preocupa; `sale`: mientras escapa,
+     *    hasta dónde lo sigue preocupando; `mismo`: metros dentro de los que es el mismo cartucho.
+     *  - `anillos`: a cuántas veces lo que lastima prueba lugares. `holgura`: ningún tramo pasa más cerca del cartucho
+     *    que esta parte de donde está. `muestra` / `arranque`: cada cuántas unidades mira si el tramo se pisa, y desde
+     *    dónde. `notas`: cómo elige —detrás de pared, fuera del alcance, cuánto le pesa lo que camina—.
+     *  - `dePie`: más lejos que esto (metros), espera de pie mirándolo; más cerca, agachado y de espaldas.
+     *  - `manoAsusta`: metros a los que el cartucho prendido en una mano asusta a los civiles (alcance de un tiro
+     *    más lo que lastima): no escapan de un punto, corren a su casa. Los que pelean no le escapan: te tiran.
+     */
+    huida: { reaccion: { ley: [0.35, 0.55], bandido: [0.4, 0.6], escopetero: [0.45, 0.7], cantinero: [0.5, 0.8], civil: [0.7, 1.2], sentado: 0.4,
+        vio: -0.3, noVio: 0.4, ocupado: 0.6, minimo: 0.1 }, vePrender: 30,
+      corre: 4.5, margen: 0.3, alPiso: 0.5, ve: 1, sale: 2, mismo: 0.5, anillos: [1.35, 1.17, 0.8, 0.6], holgura: 0.85, muestra: 3, arranque: 5,
+      notas: { pared: 2000, fuera: 1000, largo: 0.1, largoFuera: 0.3 }, dePie: 10, manoAsusta: 14.5 } },
 
   /**
    * 🔫 LA RECARGA, BALA POR BALA (2026-11-29, Santi: "que el jugador tenga que recargar bala por bala, no algo dificil
@@ -544,6 +843,21 @@ export const CAMPO = {
   pistaRennick: { x: 205, y: 168, radio: 26 },
   /** Las huellas: de la granja hacia el sur, hasta el campamento (papel). Se ven de cerca. */
   huellas: { puntos: [[146, 98], [160, 116], [176, 134], [192, 152], [206, 168], [214, 176]], cada: 26, seVenDesde: 260 },
+  /**
+   * 👣 LAS HUELLAS DE TODOS (etapa 3 del pueblo; world/marcas.js) *(Santi aprobó: "huellas de todos (pisadas, herraduras,
+   * surcos); en el pueblo tu rastro se mezcla y se pierde")*. En metros y en partes del día:
+   *  - `cerca`: sólo deja marcas lo que anda a menos de esto de ti. `seVen`: de cuán lejos se ven (como las tuyas,
+   *    `ley.huellas.seVen`). `salto`: más que esto de una vez (entró a una casa, un viaje) no deja marcas en el medio.
+   *  - Cada tipo: `cada` cuántos metros una marca (como las tuyas, `ley.huellas.dibujo`) y cuántas partes del día
+   *    `dura`. `surco.trocha`: de la rueda al medio de la carreta, en unidades.
+   *  - `siembra`: las calles del pueblo ya pisadas al llegar: cuántos `rastros`, de cuántos `pasos`, de qué `tipos`, y la
+   *    parte que va a la calle `principal`.
+   * (Mío: duran poco —una parte la gente, dos los caballos, un día las carretas—: el pueblo se vuelve a pisar solo.)
+   */
+  // (🔁 Al principio, una marca cada 2 m como las tuyas: de a una, sueltas, no se leían como rastros. Ahora, cada paso.)
+  marcas: { activa: true, cerca: 120, seVen: 20, salto: 6, max: 6000,
+    bota: { cada: 0.8, dura: 1 }, herradura: { cada: 1.2, dura: 2 }, surco: { cada: 2, dura: 4, trocha: 8 }, pezuna: { cada: 0.8, dura: 2 },
+    siembra: { rastros: 70, pasos: [10, 40], tipos: [['bota', 0.55], ['herradura', 0.35], ['surco', 0.1]], principal: 0.7 } },
 
   /**
    * 🦌 LA CAZA (etapa 3 del campo con vida; world/fauna.js). 🔁 Antes era un solo rebaño de berrendos en un lugar fijo.
@@ -797,7 +1111,18 @@ export const CAMPO = {
       // en el tren")*. 🔁 Antes `danio: { aJames: 25, aGuardia: 50 }`: 50 fijos por bala a ellos, 25 a ti.)
       vida: 100,
       // (`montado`: el pecho, metros sobre la silla. 🔁 Era 2,1 m sobre el suelo: quedaba arriba del sombrero.)
-      james: { vida: 100, invulnerable: 0.6, pecho: 1.25, agachado: 0.8, montado: 0.5, caido: 2.5 },
+      // (🩸 `roja`: desde cuánta vida se pone en rojo —el número y la viñeta—. `vineta` *(Santi, 2026-12-04: "cuando el
+      // jugador llegue a vida en rojo que se pongan unas viñetas rojas que alerten al jugador")*. 🔁 ("se ve bastante
+      // rara, haría una línea pequeña casi de rojo puro y después sí le podés meter el difuminado para que no se pierda
+      // tanta pantalla, tampoco lo haría latir tanto, apenas un poco".) En el borde, una línea de `linea` puntos casi
+      // roja pura (`lineaAlfa`); hacia adentro se va apagando en `ancho` puntos, más fuerte cuanto menos vida (`alfa`:
+      // con `roja` y con 0). Late apenas: `late` es cuánto sube y baja, `latido` veces por segundo.
+      // 🩹 `repone` *(Santi, 2026-12-04: "después de esperar un ratito sin que te peguen y sin moverte tanto suba la vida a
+      // 30")*: a los `espera` segundos sin que te peguen y quieto —o agachado: hasta `quieto` de velocidad—, la vida sube
+      // `porSeg` por segundo hasta `hasta`. Correr o galopar no corta lo que ya subió: vuelve a contar la espera.)
+      james: { vida: 100, invulnerable: 0.6, pecho: 1.25, agachado: 0.8, montado: 0.5, caido: 2.5, roja: 25,
+        vineta: { linea: 1, lineaAlfa: 0.8, ancho: 9, alfa: [0.3, 0.5], late: 0.12, latido: 1 },
+        repone: { hasta: 30, espera: 5, porSeg: 3, quieto: 40 } },
       cuentas: { recompensa: 15, fama: 3 },
       /**
        * 🐎 LA ESCOLTA A CABALLO (paso 2B, parte 2; world/escolta.js). Números míos.

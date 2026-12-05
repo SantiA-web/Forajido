@@ -9,6 +9,36 @@ perder el rumbo: "necesito volver a tener las cosas claras".)*
 **Un juego de asaltar trenes y tomar decisiones que cambian el rumbo de la historia por las consecuencias de esos
 asaltos.**
 
+🔁 *(2026-12-05)* **Un juego de asaltar trenes y cumplir misiones en la frontera, donde cada decisión —a quién matar,
+a quién robar, a quién mentirle— deja consecuencias que no se deshacen.** *(Santi, 2026-12-05: "ya no quiero que sea un juego totalmente re jugable")*
+
+## Las misiones: cómo se juega ahora
+
+Decidido el 2026-12-05 *(Santi, 2026-12-05: "ya no quiero que sea un juego totalmente re jugable")*. Reemplaza la idea de una partida corta que se juega muchas veces.
+
+- **Las dan personajes del campo y del pueblo** (granjeros, el perista, el caballerizo, un tratante, gente de la
+  banda, J.Mc.) y también salen de los trenes (un papel encontrado, un preso que hay que sacar).
+- **El objetivo se dice; el cómo es tuyo.** Por dónde entrar, a quién matar, a quién robar, a quién mentirle, qué
+  decir y qué hacer. Se decide **antes** (de día o de noche, solo o con alguien de la banda, qué le contestas al que
+  te la da) y **durante** (te descubren y peleas, huyes o te rindes).
+- **Una sola vez.** Si fallas, no hay forma de volver a hacerla: la perdiste y punto, y eso también deja
+  consecuencias. Fallar nunca traba la historia: abre otro camino, casi siempre peor (no tienes el dato, el asalto
+  siguiente lo vas a ciegas, el que te la dio ya no confía en ti).
+- **Tienen plazo, en días.** El que te la dio no espera para siempre: si no la haces a tiempo, cuenta como fallada.
+- **El juego recuerda pocas cosas de cada misión, pero las recuerda siempre:** a quién mataste, si te vieron la cara,
+  si mentiste, si entregaste o no, si llegaste a tiempo.
+- **Las consecuencias son cadenas escritas a mano y se miden en días**, como ya estaba decidido para la historia: "si
+  mataste al hijo de los Hale, en 3 a 5 días vienen sus hermanos, a menos que…". Algunas pasan en el acto y otras
+  tardan. Nunca "cada tantos días pasa tal cosa".
+- **Se arman con lo que ya existe:** el sigilo, los testigos y las huellas, la ley y los cazarrecompensas, los tratos,
+  el pueblo caminable, la banda. **No se hacen sistemas nuevos**: lo nuevo entra sólo si una misión lo necesita y no
+  hay otra forma.
+- **Pocas y buenas.** Cada misión se escribe y se prueba a mano. Antes de construirla tiene su ficha en
+  **MISIONES.md** (quién la da, qué pasa en cada camino, qué recuerda el juego y sus consecuencias) y Santi la aprueba.
+- **Sirven al asalto.** Lo que dan casi siempre es para el próximo golpe: un dato de un tren, un caballo, plata para
+  equiparse, un hombre adentro, alguien sacado de la cárcel.
+- **Un solo guardado, automático.** No se puede volver atrás para hacer las cosas de otra manera.
+
 ## La historia
 
 - **Cuándo y dónde:** década de 1880, en la frontera sur. A medida que la ley los acorrala, la banda tiene que irse
@@ -278,17 +308,22 @@ queda para el tren del ejército.
 
 ## Cómo es una partida
 
-**De 5 a 6 horas, y se juega varias veces.**
+~~De 5 a 6 horas, y se juega varias veces.~~ 🔁 *(2026-12-05)* **Una historia que se juega una vez, de punta a punta.**
+Lo que hagas en las misiones y los asaltos no se deshace; otra partida puede salir muy distinta, pero el juego no
+está pensado para rejugarse. Cuánto dura queda por decidir: primero, la parte del desierto completa con sus misiones.
 
-- **Siempre igual en cada partida:** el tipo, el padre, los secretos de Frank, Tommy y Santiago, el viaje al norte y
-  los finales.
-- **Cambia en cada partida:** los trenes, los rumores, lo que pasa en el campamento, y quién traiciona y cuándo.
+- **Lo fijo:** el tipo, el padre, los secretos de Frank, Tommy y Santiago, el viaje al norte y los finales.
+- **Lo que cambia según lo que decidas:** quién vive y quién muere, quién te busca, quién traiciona y cuándo, qué
+  sabes de cada tren.
 - **El viaje tiene cuatro partes:** desierto, pradera, bosque y montaña. Las últimas son las más difíciles: cuando todo
   parece irse al carajo, y se tiene que sentir, como los últimos capítulos de *RDR2*.
 
 ## El ciclo
 
-**Campamento → asalto → reparto → consecuencias → campamento.**
+**Campamento → misiones en el campo y el pueblo → asalto → reparto → consecuencias → campamento.**
+
+🔁 *(2026-12-05)* Entre golpe y golpe están las misiones: preparan el asalto (datos, caballos, plata, gente) y dejan
+sus propias consecuencias.
 
 ### El campamento: corto y con presión
 
@@ -400,10 +435,13 @@ decisión de la historia.
 - 🔁 *(2026-11-26)* **Hay carretas y diligencias en los caminos del campo** (se asaltan, con escopeteros y escolta), pero
   son lo de entre golpe y golpe. **No hay bancos ni otros lugares.** El tren es el corazón. Un banco, si entra, sería un momento especial
   de la historia, como el final, y recién con el tren terminado.
+- 🔁 *(2026-12-05)* **El campo es donde pasan las misiones.** Sigue sin ser de exploración libre: se sale al campo
+  por algo (una misión, un dato, cazar, huir).
 - **No es un mundo abierto de exploración.** 🔁 *(2026-11-24)* Entre golpe y golpe se puede salir al campo y cabalgar
   la región entera (cazar, las granjas, los caminos, dar con los Rennick), pero el corazón sigue siendo el tren *(Santi:
   "No quiero que sea de exploración, pero que sea mucho más inmersivo")*. Es una prueba: se llena si cabalgar divierte.
-- **No son 20 horas.** Primero una partida de 5 a 6 horas que esté completa. Si funciona, se alarga.
+- **No son 20 horas.** ~~Primero una partida de 5 a 6 horas que esté completa.~~ 🔁 *(2026-12-05)* Primero la parte
+  del desierto completa, con sus misiones y sus asaltos. Si funciona, se sigue.
 
 ## Por decidir
 
@@ -414,3 +452,6 @@ decisión de la historia.
 - Si queda el médico.
 - Qué trenes y qué ley hay en cada una de las cuatro partes del viaje.
 - Cuántos momentos de decisión tiene una partida; para empezar, unos 10.
+- *(2026-12-05)* Cuántas misiones tiene la parte del desierto. Recomiendo de 6 a 8, pocas y muy trabajadas.
+- *(2026-12-05)* Qué pasa si James muere en medio de una misión. Recomiendo volver a la mañana de ese día: es la
+  única forma de repetir algo, y cuesta lo que hayas hecho ese día.

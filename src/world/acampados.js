@@ -49,6 +49,7 @@ import { sortearAspecto } from '../entities/estiloNuevo/gente.js';
 import { dibujarAviso } from '../entities/figura.js';
 import { ARMAS_GUARDIA } from '../data/armasGuardia.js';
 import { columnaDe, columnaMontado, tocaCuerpo, danioEnColumna } from './cuerpos.js';
+import { cartuchoDe, pasoDeEscape, reacciona, olvidar, huida, miraAlEsperar } from './huida.js';
 
 function hash(a, b) {
   let h = 0;
@@ -121,7 +122,8 @@ const ARMADO = {
  * 🛡️ Los barriles y las cajas de los campamentos (los dibujos del tren: `pintarBarril` y `pintarCajon`, world/caidas.js):
  * `r`, medio ancho (choca como una piedra: medio hondo, la mitad); `alto`, el alto del frente (unidades), para las balas.
  */
-const BAJAS = { barril: { r: 7, alto: 11 }, caja: { r: 8, alto: 9 } };
+// (🏘️ Exportadas: las cosas de la calle del pueblo miden lo mismo —world/pueblo.js—.)
+export const BAJAS = { barril: { r: 7, alto: 11 }, caja: { r: 8, alto: 9 } };
 /** La carpa choca como una piedra grande: medio ancho y medio hondo. */
 const CARPA_CHOCA = [30, 12];
 /**
@@ -130,7 +132,7 @@ const CARPA_CHOCA = [30, 12];
  * (como la huella de las carretas del camino). `caja`: lo que para las balas en el dibujo —desde, hasta (en x) y alto—;
  * `hondo`: hasta dónde, delante del punto de apoyo, la tapa (la bala que pasa por delante, no).
  */
-const CARRETA = { choca: [28, 10, 2], caja: [-24, 22, 37], hondo: 9 };
+export const CARRETA = { choca: [28, 10, 2], caja: [-24, 22, 37], hondo: 9 };
 const armadoDe = (tipo) => ARMADO[tipo] || ARMADO.buscadores;
 
 /**
@@ -147,7 +149,9 @@ const armadoDe = (tipo) => ARMADO[tipo] || ARMADO.buscadores;
 export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, decir, menu, TC, audio, subirFama, darAgua, libre = () => true,
   james = null, soltar = null, alcanceDe = () => 0, rocas = () => [], tapa = () => false, puedenTirar = () => true, pasarParte = null, puedePasarParte = () => true,
   comoVa = () => ({ ruido: 1, vista: 1, oculto: false }), vistaDeNoche = 0.5, tirarDinamita = null, darDinamita = () => false, bultosMax = 2,
-  caza = null, datoCaza = null, crimen = () => {}, ley = () => null }) {
+  caza = null, datoCaza = null, crimen = () => {}, ley = () => null, mano = null, cartuchos = null, radioCartucho = 0 }) {
+  // (🧨 `cartuchos()`: los prendidos a la vista; `radioCartucho`: hasta dónde lastiman —ver `escaparDe`—.)
+  // (🥊 `mano`: el cuerpo a cuerpo del tren —world/manoAMano.js—.)
   // (🚶 `ley()`: world/ley.js, para el testigo que va a pie al pueblo —ver `avisar`—.)
   // (🦌 Para los cazadores: `caza` —CAMPO.caza, lo que vale cada cuero— y `datoCaza(x, y)` —la caza buena de hoy cerca
   // de ahí, [{ tipo, n }], que además queda marcada en el mapa—.)
@@ -297,6 +301,10 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
     const j = yo();
     for (const a of activos()) {
       a.alerta = Math.max(0, a.alerta - dt);
+      // 🔪 (El que desmayaste de un culatazo: al despertar da la alarma —como en el tren, se levanta sabiendo—.)
+      for (const p of a.gente) if (p.noqueado > 0 && !p.muerto && (p.noqueado -= dt) <= 0) despertarDelNoqueo(a, p);
+      // 🧨 (Un cartucho prendido a la vista: escapa, esté en lo que esté —ver `escaparDe`—.)
+      if (cartuchos && radioCartucho > 0) for (const p of vivos(a)) escaparDe(a, p, dt);
       // 🛞 (🔁 Juez: el padre plantado y los rendidos duraban toda la parada: un tiro de caza días después los rendía.
       // Si te vas lejos, vuelven a lo de siempre.)
       if ((a.firme || a.rendidos) && !a.robados && lejosDe(j.x, j.y, a) > C.cerca * 3 * M) { a.firme = false; a.rendidos = false; }
@@ -316,7 +324,7 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
       if (!a.huyen) continue;
       // 🔫 Los armados pelean (ver `pelear`).
       const J = james ? james() : null;
-      if (J && !j.caido) for (const p of vivos(a)) if (p.pelea) pelear(a, p, J, dt);
+      if (J && !j.caido) for (const p of vivos(a)) if (p.pelea && !p.escape) pelear(a, p, J, dt);
       // (🔁 Juez: con James caído, los que peleaban salían corriendo como los que escapan y se perdían. Se quedan.)
       // 🏃 Escapan: lejos de ti, corriendo, hasta perderse de vista.
       // 🔁 (Juez: atravesaban carpas, piedras y barrancas. Ahora, si lo de adelante no se pisa, doblan; si no hay
@@ -325,9 +333,9 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
       if (a.gr.bandidos) {
         const vv = vivos(a);
         huirOPlantarse(a, vv, J, j, BA.huye);
-        for (const p of vv) if (p.vuelve && ir(p, p.sx, p.sy, dt)) { p.vuelve = false; p.mira = Math.atan2(a.y - p.y, a.x - p.x); }
+        for (const p of vv) if (p.vuelve && !p.escape && ir(p, p.sx, p.sy, dt)) { p.vuelve = false; p.mira = Math.atan2(a.y - p.y, a.x - p.x); }
         // (Todos de vuelta: se calman, pero ya te conocen —`enojados`—: la próxima vez no avisan.)
-        if (vv.length && vv.every((p) => !p.pelea && !p.vuelve && !p.huye)) {
+        if (vv.length && vv.every((p) => !p.pelea && !p.vuelve && !p.huye && !p.escape)) {
           a.huyen = false; a.avisado = false; a.nota = 0; a.enojados = true;
           for (const p of vv) { p.plan = null; p.oculto = false; p.camina = false; p.balas = ARMAS_GUARDIA[p.arma].cargador; p.recarga = 0; p.x = p.sx; p.y = p.sy; p.mira = p.miraFuego; p.sosp = 0; }
           continue;
@@ -335,6 +343,7 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
         if (!vv.length && !a.resuelto) resolver(a);
       } else if (C[a.gr.tipo].huye) huirOPlantarse(a, vivos(a), J, j, C[a.gr.tipo].huye);
       for (const p of vivos(a)) {
+        if (p.noqueado > 0 || p.escape) continue;   // (🔪 desmayado; 🧨 escapando del cartucho)
         // (🔁 2026-11-30, Santi: "se mueven sin mover las piernas". Acá se le borraba el `camina` que acababa de poner
         // `pelear`: el que corría a cubrirse se dibujaba con las piernas quietas. Ahora lo pone `pelear` cada cuadro;
         // acá sólo con James caído, que ya nadie pelea.)
@@ -408,8 +417,8 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
       if (!vivos(a).length) { Ly.callado(a.aviso); decir(TC.ley.nadieAvisa, 3); a.aviso = null; G.mensajero = null; }
       return;
     }
-    // (Escapando, lo mueve lo de siempre —lejos de ti—; perdido de vista, avisa igual.)
-    if (a.huyen && !a.rendidos) return;
+    // (Escapando, lo mueve lo de siempre —lejos de ti—; perdido de vista, avisa igual. 🧨 Del cartucho, primero eso.)
+    if ((a.huyen && !a.rendidos) || p.escape) return;
     if (p.salir > 0) { p.salir -= dt; return; }
     const meta = Ly.haciaDonde(a.aviso);
     if (!meta) return;
@@ -497,10 +506,10 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
     const J = james ? james() : null, como = comoVa(), Sn = BA.sentidos, T = TC.acampados[a.gr.tipo];
     if (!J) return;
     const deGuardia = deNoche() && !a.despiertos;
-    const gu = deGuardia ? vivos(a).find((p) => p.guardia) : null;
+    const gu = deGuardia ? vivos(a).find((p) => p.guardia && !(p.noqueado > 0)) : null;
     if (deGuardia && !gu) return;
     // (De día, el de guardia se sienta con los demás.)
-    if (!deGuardia) for (const p of vivos(a)) if (p.guardia && !p.pelea && !p.vuelve) { p.x = p.sx; p.y = p.sy; p.camina = false; }
+    if (!deGuardia) for (const p of vivos(a)) if (p.guardia && !p.pelea && !p.vuelve && !p.escape && !(p.noqueado > 0)) { p.x = p.sx; p.y = p.sy; p.camina = false; }
     if (a.avisado) {
       // (Ya te avisaron: te siguen con la mirada. Si te acercas, pelean; si te vas lejos, se olvidan.)
       a.alerta = 8;
@@ -514,6 +523,7 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
     const alcance = Sn.vista * (deNoche() ? vistaDeNoche : 1), oye = Sn.pisadas[como.modo] || 0;
     let lleno = false;
     for (const p of gu ? [gu] : vivos(a)) {
+      if (p.noqueado > 0) continue;
       const d = lejosDe(J.x, J.y, p) / M;
       let sube = 0;
       // (🔁 Mirar si una piedra te tapa recorre toda la línea: va al final, y sólo a su alcance. Con el campamento en la
@@ -588,7 +598,7 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
       a.huyen = true; a.enojados = true; a.avisado = false;
       for (const p of a.gente) p.sosp = 0;
       if (deNoche()) a.despiertos = true;
-      const armados = james && soltar && puedenTirar() ? vivos(a).filter((p) => p.arma && !p.huye) : [];
+      const armados = james && soltar && puedenTirar() ? vivos(a).filter((p) => p.arma && !p.huye && !(p.noqueado > 0)) : [];
       for (const p of armados) { p.pelea = true; p.vuelve = false; p.plan = 'reaccion'; p.t = P.reaccion * (1 + p.i * 0.25); p.meta = null; p.cubre = null; p.peleaT = 0; p.mira = Math.atan2(yo().y - p.y, yo().x - p.x); }
       decir(TC.acampados[a.gr.tipo].pelean, 3);
       return;
@@ -716,6 +726,28 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
     return null;
   }
   /** Camina (corriendo) hacia (x, y) esquivando lo que no se pisa; true cuando llegó. */
+  /**
+   * 🧨 ESCAPAR DEL CARTUCHO (2026-12-04) *(Santi: "seguí con lo de huír del cartucho")*: el que ve uno prendido que lo
+   * alcanzaría deja lo que hacía —pelear, mirar, ir a avisar— y corre a donde no llega (world/huida.js: lejos, sin
+   * pasar al lado). Cuando estalla, el tiro hace lo suyo (`oirTiro`); el bandido que no peleaba vuelve a su lugar.
+   */
+  function escaparDe(a, p, dt) {
+    // (🐛 Juez: los que duermen en las carpas no lo ven: se despiertan con la explosión.)
+    if (p.noqueado > 0 || !aLaVista(a)) return;
+    const c = cartuchoDe(cartuchos(), p, radioCartucho, M, PROF);
+    if (!c) {
+      olvidar(p);
+      if (p.escape) { p.escape = null; p.camina = false; p.oculto = false; if (a.gr.bandidos && !p.pelea && !p.huye) p.vuelve = true; }
+      return;
+    }
+    // (🔁 Jueces: tarda en darse cuenta; todos corren igual —`huida.corre`—; al llegar, agachado y de espaldas si quedó
+    // cerca —`oculto`: agachado para la explosión, como el resto—.)
+    // (Ocupado: peleando a la vista o apuntándote.)
+    if (!reacciona(p, dt, a.gr.bandidos ? 'bandido' : 'civil', false, c, !!p.pelea && (p.apunta > 0 || !p.oculto), undefined, PROF, M)) return;
+    const r = pasoDeEscape(p, c, dt, { radio: radioCartucho, M, PROF, pisa, vel: huida().corre, mover: (q, x, y, t) => ir(q, x, y, t, huida().corre / P.velocidad) });
+    p.oculto = r === 'agachado'; p.camina = r === 'corre';
+    if (!p.camina) p.mira = miraAlEsperar(p, c, p.oculto, PROF);
+  }
   function ir(p, x, y, dt, rapido = 1) {
     const dx = x - p.x, dy = (y - p.y) / PROF, d = Math.hypot(dx, dy);
     const paso = P.velocidad * rapido * M * dt;
@@ -736,16 +768,19 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
     return true;
   }
   /** Te apunta y, pasado lo que tarda su arma, te tira (si le llega). */
-  function apuntarYTirar(p, J, dt) {
+  // (`panico`: a quemarropa —world/manoAMano.js—: apunta lo mínimo de su arma y tira más sucio.)
+  function apuntarYTirar(p, J, dt, panico = false) {
     const A = ARMAS_GUARDIA[p.arma], c = pechoDe(p);
     p.mira = Math.atan2(J.pecho - c.y, J.x - c.x);
     if (p.balas <= 0 || p.recarga > 0) return;
     if (aTi(J, p.x, p.y, altoDe(p)) * M > alcanceDe(p.arma)) { p.apunta = 0; return; }
     p.apunta += dt;
-    if (p.apunta < A.apuntar * P.apuntar) return;
-    p.apunta = A.apuntar * P.apuntar - (A.rafagaPausa ?? 0.6);
+    const tarda = panico ? mano.panico.espera(p, A) : A.apuntar * P.apuntar;
+    if (p.apunta < tarda) return;
+    p.apunta = panico ? 0 : A.apuntar * P.apuntar - (A.rafagaPausa ?? 0.6);
+    if (panico) mano.panico.tiro(p, A);
     p.balas -= 1; p.tiros += 1;
-    soltar(c, p.mira, p.arma, { aPie: true, punteria: P.punteria[p.arma] ?? 0.06, pies: { x: p.x, y: p.y } });
+    soltar(c, p.mira, p.arma, { aPie: true, punteria: (P.punteria[p.arma] ?? 0.06) + (panico ? mano.panico.abre(A) : 0), pies: { x: p.x, y: p.y } });
   }
   /** 🏃 Si es de los que te van a buscar, estás a menos de `avanza.carga` metros, no le llega el tiro y tiene todas: sale. */
   function sale(p, J, A) {
@@ -785,6 +820,19 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
     p.peleaT = (p.peleaT || 0) + dt;
     // (Quieto, salvo que en este cuadro camine: lo pone `ir`.)
     p.camina = false;
+    // 🔪 (Un golpe de frente lo dejó aturdido: ni tira ni se mueve un momento.)
+    if (p.aturdido > 0) { p.aturdido -= dt; return; }
+    // 🥊 (Le estás encima —world/manoAMano.js, el del tren—: sin balas te pega; con balas, pánico: se planta y te tira ya.
+    // La dinamita que estaba prendiendo, no: te la tiraría encima de los dos.)
+    if (mano && mano.quemarropa(p, J)) {
+      mano.recargar(p, A, dt);
+      if (mano.sinBalas(p)) { mano.pegar(p, J, dt); return; }
+      p.oculto = false;
+      if (p.plan !== 'asomado' && p.plan !== 'abierto' && p.plan !== 'carga') { p.plan = 'abierto'; p.t = 0; p.tiros = 0; p.apunta = 0; }
+      mano.panico.entra(p);
+      apuntarYTirar(p, J, dt, true);
+      return;
+    } else if (mano && (p.manoT > 0 || p.enPanico)) mano.soltar(p);
     if (p.recarga > 0 && (p.plan === 'escondido' || p.plan === 'abierto')) { p.recarga -= dt; if (p.recarga <= 0) p.balas = A.cargador; }
     // (🏴 Los bandidos no se van: vuelven a su lugar —ver `actualizar`—.)
     if (aTi(J, p.x, p.y, 0) > P.suelta) { p.pelea = false; p.oculto = false; if (a.gr.bandidos) p.vuelve = true; return; }
@@ -986,7 +1034,7 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
   /** La columna de una persona (world/cuerpos.js): sentada tranquila; de pie, alerta o despierta. */
   const sentado = (a) => !deNoche() && !a.alerta && !a.huyen && !a.robados && !a.rendidos;
   // (🐎 El que se va a caballo: la columna del jinete, sobre la silla —como los de la ley—.)
-  const columna = (a, p) => p.mensajero && p.camina && p.aCaballo ? columnaMontado(p.x, p.y - 10.5, K, M) : columnaDe(p.x, p.y, p.pelea ? (p.oculto ? 'agachado' : 'pie') : sentado(a) ? 'sentado' : 'pie', K, M);
+  const columna = (a, p) => p.mensajero && p.camina && p.aCaballo ? columnaMontado(p.x, p.y - 10.5, K, M) : columnaDe(p.x, p.y, p.noqueado > 0 ? 'agachado' : p.pelea ? (p.oculto ? 'agachado' : 'pie') : sentado(a) ? 'sentado' : 'pie', K, M);
 
   /**
    * 🔫 Una bala de (x0, y0) a (x1, y1): si le pega a alguien devuelve true (la bala se queda ahí). Al que no tiene arma
@@ -1063,8 +1111,10 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
   }
 
   /** Lo que le hace un golpe de `puntos` a `p`, del campamento `a`: al armado le saca vida; al otro lo mata. */
-  function golpearA(a, p, puntos) {
+  // 🔪 `callado`: el cuchillo —no hubo tiro—. Con los demás dormidos, nadie se entera: ni se despiertan ni hay testigo.
+  function golpearA(a, p, puntos, callado = false) {
     const G = guardadoDe(a.id), Gm = g();
+    const nadieVe = callado && deNoche() && !a.despiertos;
     if (p.arma) {
       p.vida -= puntos;
       if (p.vida > 0) {
@@ -1075,24 +1125,65 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
       }
     }
     p.muerto = true;
+    // 🧨 (Si estaba prendiendo la dinamita, se le cae a los pies con lo que le queda de mecha. Es suya, no tuya *(Santi,
+    // 2026-12-04: "del que la tenía en la mano")*: lo que haga no te lo cobran ni te lo pagan.)
+    if (p.plan === 'dinamita' && tirarDinamita && BA && BA.dinamita) { tirarDinamita({ x: p.x, y: p.y }, { x: p.x + 1, y: p.y + 1 }, p.t || 0); p.plan = null; }
     G.muertos.push({ clave: a.clave, i: p.i, x: p.x, y: p.y });
     // 🏴 Un bandido: fama; ni recompensa —nadie va a la ley— ni honor —son bandidos—.
     if (a.gr.bandidos) {
       const f = BA.cuentas.matar.fama;
       if (f) subirFama(Gm, f, { conRecompensa: false });
       decir(TC.acampados[a.gr.tipo].mataste(TC.carreta.cuentas({ recompensa: 0, fama: f, honor: 0, testigo: true })), 4);
-      espantar(a);
+      if (!nadieVe) espantar(a);
       return true;
     }
     // 🧾 Un civil muerto: el honor baja siempre; si quedó otro vivo, te vio.
-    const testigo = vivos(a).length > 0;
+    const testigo = !nadieVe && vivos(a).length > 0;
     Gm.honor = (Gm.honor || 0) + matar.honor;
     // (⚖️ Los alguaciles: con un testigo vivo, cuando llega al pueblo —🚶 a pie, ver `avisar`—; si no quedó nadie, mañana.)
     // (💰 La recompensa y la fama, cuando llegue la noticia: si callas al testigo, no suben.)
     if (testigo) avisar(a, p.x, p.y, { recompensa: matar.recompensa, fama: matar.fama }); else crimen(p.x, p.y, { testigo: false });
     decir(TC.acampados[a.gr.tipo].mataste(testigo ? cuentasAviso(matar.recompensa, matar.fama, matar.honor) : TC.carreta.cuentas({ recompensa: 0, fama: 0, honor: matar.honor, testigo })), 4.5);
-    espantar(a);
+    if (!nadieVe) espantar(a);
     return true;
+  }
+
+  /**
+   * 🔪 CUERPO A CUERPO (2026-12-03) *(Santi: "hacé el ataque cuerpo a cuerpo tal cual está en el tren, con el cuchillo y
+   * el culatazo")*: los que se ven a `alcance` metros de los pies (x, pies), para el golpe de campoScene (las reglas del
+   * tren están allá). `atento`: peleando o avisándote —de frente o de espaldas, es un forcejeo—. `civil`: sin arma, como
+   * un pasajero del tren. `indefenso`: desmayado, o con las manos arriba.
+   */
+  function aMano(x, pies, alcance) {
+    const out = [];
+    for (const a of activos()) {
+      for (const p of visibles(a)) {
+        if (p.mensajero && p.aCaballo && p.camina) continue;   // (a caballo no se le llega)
+        if (lejosDe(x, pies, p) / M > alcance) continue;
+        out.push({ x: p.x, y: p.y, mira: p.mira, civil: !p.arma, atento: !!p.pelea || !!a.avisado, indefenso: p.noqueado > 0 || !!a.rendidos || !!a.robados,
+          matar: () => golpearA(a, p, 1000, true),
+          noquear: (dura) => noquear(a, p, dura),
+          golpear: (puntos, aturde) => { golpearA(a, p, puntos); if (!p.muerto) { if (mano) mano.aturdir(p, aturde); else p.aturdido = aturde; } },
+          empujar: (ang) => mano && mano.empujar(p, ang, pisa) });
+      }
+    }
+    return out;
+  }
+  /** 🔪 El culatazo por la espalda: tirado `dura` segundos. Si los demás no duermen, lo vieron: a pelear. */
+  function noquear(a, p, dura) {
+    p.noqueado = dura; p.camina = false; p.pelea = false; p.plan = null; p.sosp = 0;
+    const nadieVe = deNoche() && !a.despiertos;
+    if (!nadieVe && vivos(a).some((q) => q !== p && !(q.noqueado > 0))) { espantar(a); decir(TC.mano.noqueasteVisto, 3); return; }
+    decir(TC.mano.noqueaste, 3);
+  }
+  /** 🔪 Se despierta: da la alarma —el campamento entero, a pelear (o a escapar, los que no pelean)—. */
+  function despertarDelNoqueo(a, p) {
+    p.noqueado = 0;
+    a.alerta = 8;
+    if (deNoche() && !a.despiertos) { a.despiertos = true; a.comoDesperto = 'tiro'; }
+    audio.play('cock');
+    if (lejosDe(yo().x, yo().y, a) < C.oye * M) decir(TC.mano.despierta, 3);
+    espantar(a);
   }
 
   /** ⛺ El campamento al lado tuyo (a `cerca` metros del fuego), para el [E]. */
@@ -1596,6 +1687,11 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
         const yendo = p.mensajero && p.camina;
         if (p.fuera || (!aLaVista(a) && !deGuardia && !yendo)) continue;
         const luz = noche ? -1 : 0, aspecto = p.ent._aspecto;
+        // 🔪 (El desmayado de un culatazo: tirado, respirando —el del tren—.)
+        if (p.noqueado > 0) {
+          out.push({ y: p.y, draw: () => tendidoNuevo(r, p.x, p.y, { tipo: 'pasajero', modo: 'desmayado', late: Math.sin(p.noqueado * 3) > 0 ? 1 : 0, espejo: p.x > a.x, aspecto }) });
+          continue;
+        }
         // 🏴 El de guardia, caminando con el arma; y el que vuelve a su lugar después de pelear.
         // (🔁 2026-11-30: la `fase` entera, sin `/ 4`: las piernas cuentan lo recorrido, como las tuyas. Con `/ 4` iban
         // cuatro veces más lentas que el cuerpo y patinaba *(Santi: "se mueven sin mover las piernas")*.)
@@ -1625,7 +1721,7 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
         // 🔫 El que pelea: con su arma; agachado escondido, apuntando asomado, corriendo cuando va a otro lado.
         if (p.pelea) {
           out.push({ y: p.y + 2, draw: () => {
-            const nuevo = { arma: p.arma, empuna: p.camina || p.oculto || p.plan === 'reaccion' ? 0 : 1, funda: false, aspecto };
+            const nuevo = { arma: p.arma, empuna: p.camina || p.oculto || p.plan === 'reaccion' ? 0 : 1, funda: false, aspecto, ...(mano ? mano.pose(p) : {}) };
             if (p.oculto && !p.camina) nuevo.piernas = 'agachado'; else if (!p.camina) nuevo.piernas = 'quieto';
             const fig = dibujarPersona(r, { tipo: 'pasajero', x: p.x, pies: p.y, angulo: p.mira, interior: true, luz, fase: p.camina ? p.fase : null, modo: 'correr', nuevo });
             if (fig && p.recarga > 0 && p.plan !== 'asomado') dibujarAviso(r, p.x, fig.arriba, 'recarga', 1 - p.recarga / (p.recargaTotal || 1));
@@ -1658,7 +1754,7 @@ export function crearAcampados({ C, matar, K, M, PROF, deX, deY, g, estado, yo, 
   }
 
   return {
-    explosion, romper, actualizar, oirTiro, oirSilbido, caeBala, bala, cerca, usar, choca, lugares, fogatas, cosas, activos, paradaHoy, carpaEn, carpasCerca, restos, bajasCerca,
+    explosion, romper, actualizar, oirTiro, oirSilbido, caeBala, bala, aMano, cerca, usar, choca, lugares, fogatas, cosas, activos, paradaHoy, carpaEn, carpasCerca, restos, bajasCerca,
     /** Si alguien te está peleando ahora (para no viajar en medio). */
     peleando: () => activos().some((a) => vivos(a).some((p) => p.pelea)),
     /** Para el banco de pruebas. */

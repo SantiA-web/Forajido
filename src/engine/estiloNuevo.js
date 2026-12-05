@@ -151,10 +151,6 @@ export const estiloNuevo = {
     m.drawImage(img, x, y, w, h);
     m.globalCompositeOperation = 'source-over';
   },
-  /** [F9]: prender o apagar la prueba. */
-  revisar(input) {
-    if (input.wasPressed('F9')) activo = !activo;
-  },
 
   /** Lo llama main.js después de dibujar el cuadro. */
   pasar(renderer) {
@@ -195,8 +191,7 @@ export const estiloNuevo = {
     }
     ctx.restore();
     renderer.nuevoCuadro();
-    // (Ya pasó por la grilla: directo en el lienzo, no en la capa fina, que ya se puso.)
-    renderer.text(T.estiloNuevo, 4, renderer.height - 6, '#e8b84a', 'left', { lienzo: ctx });
+    // (🗑️ 2026-12-02: sin el cartel "ESTILO NUEVO, EN PRUEBA · [F9]": el [F9] ya no existe.)
   },
 
   /** Traza el borde fino alrededor de lo marcado en la máscara, y la limpia. */

@@ -7,6 +7,125 @@ así que confiá en ellos más que en cualquier cosa que yo te diga de memoria.
 `NOTAS-DISENO.md` es grande (11.000 líneas): usá Grep para ir a la sección que
 necesites en vez de leerlo entero cada vez.
 
+## LO QUE SIGUE (2026-12-05): EL RUMBO NUEVO, LAS MISIONES
+
+Santi cambió el rumbo: ya no es una partida corta rejugable. Ahora el juego son **misiones** que dan personajes del
+campo (y cosas de los trenes): tú decides cómo afrontarlas, si fallas no se repiten, y todo deja consecuencias.
+**BRUJULA.md** tiene el texto nuevo (para que Santi lo apruebe) y **MISIONES.md** la ficha de la primera misión, el
+caballo de la granja de los Hale. Nada de sistemas nuevos: lo nuevo entra sólo si una misión lo necesita.
+Pendiente de Santi: aprobar BRUJULA y la ficha. Después, construir la misión del caballo.
+
+## LO ÚLTIMO (2026-12-01 al 2026-12-05, SUBIDO): CAZARRECOMPENSAS Y PASO DEL ORO (resumen en NOTAS-DISENO)
+
+🔁 2026-12-04/05, ya hecho y subido: la oficina del sheriff, el techo entero con transparencia (sin pasillo: lo de
+abajo sobre `e.pasillos` quedó viejo), las balas ocultas bajo techo, la armería, el perista y el establo caminables.
+Lo de abajo es el diario de esos días.
+### Los cazarrecompensas (CAZARRECOMPENSAS.md manda; world/ley.js, CAMPO.cazadores)
+
+Santi aprobó todas mis recomendaciones y sus franjas ($200, $350, $600, $900; a los $1.000, Cole). Hechos (sin subir)
+el molde y los dos primeros: **Eli Pruitt** (rastreador, te quiere vivo) y **los Dade** (te esperan en el agua adonde
+más vas, te quieren muerto: si caés con ellos cerca, el final "MUERTO"). Atajo **[9]** en el campo: $200 y uno toma
+tu cartel ya (Shift + [9]: los Dade). El detalle, lo probado y lo que falta, en CAZARRECOMPENSAS.md ("Hecho").
+**Etapa 1 del plan nuevo, hecha (sin subir): los Dade a pie y escondidos** en cualquier lugar adonde vas seguido (no
+sólo el agua), metidos en matas o detrás de piedras, con los caballos atados a 30 m; saltan a 35 m y pelean como los
+bandidos; si te vas, montan y te persiguen (`CAMPO.cazadores.esperas` y `.pie`; world/ley.js, `esconderse` y `aPie`).
+**El plan que sigue** (Santi: "todas tus recomendaciones"): 2) el pueblo DENTRO del campo (primero el que existe; figuras
+básicas; interiores aparte; la ley adentro; a caballo por las calles; los cazadores te emboscan en calles, callejones,
+la salida y el palenque); 3) los otros 4 pueblos; 4) los trenes por el campo (plan aparte). Ver la memoria del pueblo.
+**Etapa 2, primera parte hecha (sin subir): Paso del Oro adentro del campo** (world/pueblo.js, `CAMPO.pueblo`; el plano
+de noviembre puesto en el campo, con el Camino de la Granja desviado por la calle principal). Choques probados (a pie
+entras en los callejones, a caballo no; contra las paredes te deslizas, también al galope; los techos te tapan las
+piernas desde atrás), balas que paran en las paredes, puertas a los interiores de siempre (al salir vuelves a la
+puerta, con el caballo donde lo dejaste), el almacén y el diario (systems/tiendaPueblo.js) y la gente caminando.
+Después, Santi: más grande (James mide 1,80): el plano va agrandado 1,6 veces (`CAMPO.pueblo.escala`) y las puertas,
+ventanas y cercos en metros de verdad; sin carpintería; el almacén es un puestito con toldo en la calle.
+**Etapa 2, segunda parte hecha (sin subir): la ley y las emboscadas en el pueblo** (world/ley.js, etapa 8; `CAMPO.ley.pueblo`).
+De día, dos alguaciles a pie (uno en la puerta del sheriff, otro recorriendo la calle; con la patrulla afuera, uno solo;
+de noche, nadie); sus caballos en el palenque. Te reconocen como en el campo y no a través de las paredes: sin
+recompensa te miran, con recompensa el alto ([H] = preso), si no a los tiros desde las esquinas; si te alejas, montan y
+te persiguen. Muertos los dos, el pueblo arma una partida. Los cazadores que te esperan en el pueblo se esconden en una
+salida, un callejón, una esquina o junto a un palenque (los caballos, atados ahí), detrás de las esquinas de los edificios.
+Probado desde la consola, no con el teclado de Santi. **Sigue:** etapa 3, los otros 4 pueblos.
+**Arreglo (sin subir):** las patrullas que venían de lejos y se armaban adentro de una meseta quedaban trabadas para
+siempre; ahora se arman en el lugar libre más cerca (`CAMPO.ley.libreLejos`) y, si alguno ya quedó adentro, puede salir.
+**Pulir Paso del Oro (plan aprobado 2026-12-02, 5 etapas; Cardón Rojo = la región):** etapa 1 hecha, sin subir —las
+cosas de la calle (`COSAS` en data/puebloNuevo.js, `CAMPO.pueblo.cosas`): barriles de agua/harina, uno de pólvora frente a la
+armería, cajas, una pila, dos bebederos y dos carretas estacionadas; chocan, tapan al agachado, paran balas, sirven de
+reparo y para [SHIFT]; el de agua se agujerea y pierde hasta la altura del agujero (charco); el de pólvora estalla de un
+tiro (`dinamita.estallarEn`) y en cadena; la explosión las rompe; lo roto vuelve al otro día. Se le pega a un barril
+apuntándole justo (la bala va al pecho y si no le pasa por encima).
+Etapa 2 hecha, sin subir —la gente viva (world/vecinos.js, `CAMPO.pueblo.gente` y `.jinetes`; la gente salió de
+world/pueblo.js): horas y casa de cada vecino (3 nuevos: vaquero, tendera, minero); con tiros se agachan/corren y se
+encierran hasta 45 s sin tiros; arma en la mano cerca, te miran; apuntarles, corren; tu caballo al galope los tira
+(falta), al trote se apartan; un tiro los mata (crimen: si un alguacil estaba cerca, en el acto; si no, un testigo corre
+con "!" a la oficina del sheriff); los muertos no vuelven (`campo.muertosDelPueblo`). Jinetes de paso que atan, entran y
+se van (con tiros huyen; los caballos atados se sueltan). El de la carreta del almacén descarga de mañana. **La multa**
+(world/ley.js, `CAMPO.ley.pueblo.multa`): galopar a la vista de un alguacil ($5) o atropellar ($20): viene, cobra con [E];
+si te vas o no pagas, +$10 de recompensa y el alto.
+Calle principal angosta, sin subir (Santi: "que apenas entren dos carretas pegadas"): `PLANO.calle` 205..246 (antes
+268) y todo lo de abajo subió 22. De arriba abajo: barriles de la vereda, ronda de los alguaciles (216), palenques (218),
+caballos atados, carril de los jinetes (`calle.y1 + 24`) y carretas estacionadas (240).
+Etapa 3 hecha, sin subir —las huellas de todos (world/marcas.js, `CAMPO.marcas`): todo lo que anda cerca tuyo deja
+marcas que se dibujan igual que las tuyas: gente a pie botas, caballos herraduras, carretas surcos (no en los caminos),
+animales pezuñas; no se guardan, duran partes del día; las calles del pueblo ya vienen pisadas (`siembra`). En el
+pueblo la ley no guarda tus huellas (`corta` → 'pueblo', como el agua): el rastro se pierde ahí y al salir empieza
+cortado; si saliste a menos de `pista.busca` del crimen, te lo vuelven a tomar afuera.
+Robar a punta de pistola, sin subir (`CAMPO.pueblo.gente.robo`; world/vecinos.js y `pistolero` en world/ley.js): le
+apuntas a un civil a menos de 8 m y levanta las manos; [E] le roba (una vez por día, crimen que cuenta él al soltarlo);
+otro [E], el culatazo (desmayado, no cuenta nada). Los jinetes de paso, 1 de cada 4 sacan el revólver y pelean como un
+alguacil a pie. Sin nadie elegante: la mujer y la tendera, de pasajero.
+Cuerpo a cuerpo en el campo, sin subir (2026-12-03, `cuerpoACuerpo` en scenes/campoScene.js y `aMano` en vecinos,
+acampados, ley y asaltoCarreta): la ruedita, a pie, con la culata o el cuchillo del tren y sus animaciones; las reglas
+de systems/melee.js (civil: cuchillo mata callado / culata desmaya; por la espalda sin pelear, dormido o desmayado:
+cuchillo mata / culata desmaya 25 s y al despertar da la alarma; de frente: daño del arma y aturdido). El [E] Culatazo
+de robar usa la animación. Los alguaciles ya no te ven agachado por la espalda aunque estés a menos de `ve.siempre`.
+Etapa 4, Dagget, sin subir (2026-12-03, `CAMPO.ley.pueblo.dagget`; `salirDeLaOficina`, `sacarADagget`, `lejosDeTi`,
+`sinDagget` y `morirDagget` en world/ley.js; `puerta`, `cierres` y `callejones` en `ley()` de world/pueblo.js): cuando
+la guardia del pueblo pelea, a 1,5 s sale Dagget (aspecto del sheriff del tren, 150 de vida, Winchester, puntería
+0,025) y grita "¡SUELTA EL ARMA, CUERVO!": 3 s sin tiros con [H] para rendirte. Con él salen alguaciles de la oficina
+según la recompensa (1/2/3/4 desde $0/50/150/300; uno menos si la patrulla anda afuera), en dos tandas: uno va a la
+salida o esquina más cerca tuyo, el otro te rodea por un costado o un callejón. Dagget se cubre a más de 15 m, apunta
+2,4 s llevándose el Winchester al hombro, tira uno y cambia de reparo. No te persigue a caballo. Muerto: +$100 y +15 de
+fama, marca `murio_dagget`, no vuelve más; los suyos se van a reparos más lejos y tardan el doble en asomarse.
+Probado desde la consola (sale, grita, tandas, tiros de 23 m, cambio de reparo, muerte, retirada 5→18 m, otro día sin
+él). Sin probar: rendirse con [H] en la tregua, y que las salidas queden de verdad cerradas jugando.
+Etapa 5, la cantina dentro del mundo, sin subir (2026-12-03; data/adentro.js, `salaDe`/`paso`/`piezasAdentro`/`velo`
+en world/pueblo.js, `local` en world/vecinos.js): se entra caminando (a caballo no: el caballo no pasa la puerta); al
+cruzar la puerta se levantan el techo y la pared de adelante (queda el zócalo) y lo de afuera se oscurece un poco
+(`velo` 0,5: con 0,35 la paleta lo borraba). Medidas: 13 m de frente y 13,5 de fondo (fondo de 36 a 60 en el plano).
+Adentro: barra con botellas, piano, dos mesas con patas, la de póker, sillas y una escalera a una puerta de arriba;
+la barra y el piano cubren y frenan balas bajas (son `tapas` con `mueble`). Paredes finas que paran balas; por las
+puertas y las ventanas se tira para los dos lados. 🔁 A pedido de Santi: las paredes, cortadas más bajo adentro
+(`paredAlta` 46, sin la puerta de arriba); una puerta en el medio y una ventana a cada lado (el palenque, corrido a la
+izquierda); por dentro las ventanas son planas, en el zócalo, y de día su luz en el piso. La gente (`gente`): cantinero, el de la barra, dos
+que comen y dos de póker, con horas; tiro afuera → se agachan ahí; tiro adentro → salen corriendo por la puerta (el
+cantinero se esconde detrás de la barra); vuelven a sus sillas con la calma. Se les habla, roba, mata (crimen).
+La ley pasa por las puertas (`paso` en `andar`).
+🔁 Después de que Santi la probó: piso liso con una raya cada 12; sin la luz de las ventanas en el piso (era "el
+cuadrado marrón claro"); `velo` 0,3 de día; de noche la sala queda fuera del velo de la noche (`hueco()`, las lámparas)
+y sin `velo`; sin escalera (un solo piso).
+🍺 La ley entra a la sala (`asaltarSala`/`enLaSala` en world/ley.js, números en `CAMPO.ley.pueblo.sala`): ni Dagget ni
+los de Winchester; primero el de escopeta/recortada, si no el de revólver; entra uno, a los 4 s adentro y vivo entra
+otro (máx. 2); si matan a uno, 10 s y otro. Al entrar viéndote, o si le tiras y te ve: reparo de la sala a 3 m, o la
+ráfaga de la puerta del tren (`rafagaPanico`, `rafagaPausa`, puntería 0,16). Nadie de la ley tira con un vecino o un
+compañero en la línea (`gente()` desde campoScene). Saliste: los de adentro se cubren afuera. 🐛 Arreglados: `andar`
+se colgaba en el umbral (recursión) y `paso` hacía temblar en la puerta. Probado desde la consola, no jugado.
+🔁 La sala tiene su fondo de antes (13,5 m; la de 22 m le pareció "demasiado alta" a Santi). La puerta de atrás da a
+un pasillo angosto (`e.pasillos`, `ANCHO_PASILLO` en world/pueblo.js) hasta el borde del techo (`e.hondo`): cuenta como
+adentro; estando ahí, la pared del fondo se dibuja baja y los costados, macizos y oscuros. `paso` lleva derecho por el
+pasillo. La barra, parada contra la pared de la izquierda y cerrada abajo: al pasillo del cantinero se entra por arriba.
+🚔 El cerco (`cercar`/`vigia`/`armarCerco` en world/ley.js, números en `CAMPO.ley.pueblo.cerco`): 5 en el pueblo con
+Dagget; los de arma larga a la puerta y las dos ventanas (4,5 m afuera), los de revólver a la puerta de atrás (0,8 m:
+hay un callejón de 2 m). Tiran apenas te ven por el hueco (gatillo 0,2 s, puntería sucia). Si no, llega la patrulla
+del pueblo a caballo (~19 s), se bajan y entran los de revólver. Con civiles adentro: más lento y certero.
+Probado desde la consola: puestos llenos (3 adelante, 2 atrás), la patrulla llega, entran dos. Daño medido con James
+quieto sin pelear: ~17/s adentro con dos adentro, ~30/s parado en la puerta. No jugado; el modo civiles sin probar.
+**Sigue:** que Santi pruebe el cerco; después las otras cuatro (armería, sheriff, establo, casa de empeños).
+Probado desde la consola: Pruitt te rastrea y te alcanza (de 687 m, en 70 s), el alto, las balas a las piernas, huye
+con 25 y vuelve con 70, muerto no vuelve; los Dade eligen tu aguada, esperan con el fuego apagado, emboscan a 35 m, te
+rematan ("MUERTO — Te remató Tom Dade"), muerto Tom, Abe huye y vuelve solo; la suerte de cada mañana, 20 %. Sin
+probar jugando con el mouse. Los arroyos no cuentan como agua (son secos).
+
 ## LO ÚLTIMO (2026-11-30 al 2026-12-01, SUBIDO): LA LEY DEL CAMPO (world/ley.js, CAMPO.ley)
 
 Plan aprobado en la memoria `ley-del-campo` y en la cabecera de `src/world/ley.js`. Etapas: 1) áreas y alguaciles ✅,

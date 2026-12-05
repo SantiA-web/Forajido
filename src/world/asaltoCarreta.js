@@ -46,7 +46,8 @@ const entre = ([a, b], u) => Math.round(a + (b - a) * u);
  * del campo), `audio`, `subirFama` (systems/historia.js), `james()` y `herirJames()` (ver world/escopeteros.js).
  */
 export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audio, subirFama, james, herirJames, galope, libre, pueblos = () => [], piedra = () => null, rocas = () => [], baja = null, pierde = 0.5,
-  crimen = () => {}, ley = () => null }) {
+  crimen = () => {}, ley = () => null, mano = null, cartuchos = null, radioCartucho = 0, reventarBaja = () => {} }) {
+  // (🧨 `cartuchos()` y `radioCartucho`: para que los de a pie escapen del cartucho —world/escopeteros.js—.)
   const A = C.asalto, M = carretas.POR_METRO, T = TC.carreta;
   /** El asalto de ahora: { id, fase: 'apunta' | 'frenada', t, suelta, tomoPlata, tomoCarga, tomoCofre, testigos, mato, bajado, forzando }. */
   let asalto = null;
@@ -148,7 +149,7 @@ export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audi
 
   const hoy = () => (g().tiempo ? g().tiempo.dia : 0);
   // (Los escopeteros van a pie: a las matas se meten, como James.)
-  const escopeteros = crearEscopeteros({ carretas, C, PROF, audio, decir, T, james, herirJames, hoy, piedra, rocas, libre: (x, y) => libre(x, y, true), baja });
+  const escopeteros = crearEscopeteros({ carretas, C, PROF, audio, decir, T, james, herirJames, hoy, piedra, rocas, libre: (x, y) => libre(x, y, true), baja, reventarBaja, mano, cartuchos, radioCartucho });
   /** 🐎 La escolta a caballo (la de la mina; world/escolta.js). */
   const escolta = crearEscolta({ carretas, C, PROF, audio, james, escopeteros, galope, libre, hoy });
 
@@ -646,6 +647,25 @@ export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audi
   }
 
   /** Lo que pasa después de pegarle a un escopetero: si murió, las cuentas. */
+  /**
+   * 🔪 CUERPO A CUERPO (2026-12-03): el escopetero que se bajó a pelear, a `alcance` metros de los pies (x, pies), para el
+   * golpe de campoScene. Está peleando: siempre de frente (el daño del arma). Sentado en el pescante no se le llega.
+   */
+  function aMano(x, pies, alcance) {
+    if (!A.activa) return [];
+    const out = [];
+    for (const c of carretas.activas) {
+      const e = escopeteros.gente[c.id];
+      if (!e || !e.bajado || !escopeteros.tiene(c)) continue;
+      if (Math.hypot(e.bajado.x - x, (e.bajado.y - pies) / PROF) / M > alcance) continue;
+      out.push({ x: e.bajado.x, y: e.bajado.y, mira: e.mira, atento: true, noquear: () => {},
+        matar: () => golpearA({ esc: c }, { puntos: 1000 }),
+        // (🥊 De frente: el daño del arma, tambalea y lo echa atrás —world/manoAMano.js—.)
+        golpear: (puntos, aturde) => { golpearA({ esc: c }, { puntos }); if (mano && e.bajado) mano.aturdir(e.bajado, aturde); },
+        empujar: (ang) => mano && e.bajado && mano.empujar(e.bajado, ang, (x, y) => libre(x, y - 7, true)) });
+    }
+    return out;
+  }
   function trasEscopetero(que, c) {
     if (que !== 'muerto') return que;
     const muerta = c || carretas.activas.find((o) => (estados()[o.id] || {}).esc && estados()[o.id].esc.muerto && !estados()[o.id].esc.contado);
@@ -956,13 +976,14 @@ export function crearAsaltoCarreta({ carretas, C, PROF, g, decir, menu, TC, audi
   return {
     explosion, romper,
     actualizar, retiene, cerca, usar, bala, apuntado, terminar, dibujarConductor, cosas,
+    aMano,   // (🔪 el cuerpo a cuerpo)
     oirTiro: (x, y) => {
       escopeteros.oirTiro(x, y); escolta.oirTiro(x, y);
       for (const c of carretas.activas) if (Math.hypot(c.x - x, (c.y - y) / PROF) < C.guardias.oye * M) amenazar(c);
     },
     /** Para probar desde la consola. */
     get defensas() { return defensas; },
-    dibujarBalas: (r) => escopeteros.dibujarBalas(r),
+    dibujarBalas: (r, oculta) => escopeteros.dibujarBalas(r, oculta),
     /** 🔐 Lo que va del cofre o de lo que estás tomando (0 a 1), o null; y qué es ('cofre', 'plata', 'carga', 'pasajeros'). */
     get forzando() { return asalto && asalto.forzando ? Math.min(1, asalto.forzando.t / asalto.forzando.dura) : null; },
     get forzandoQue() { return asalto && asalto.forzando ? asalto.forzando.que : null; },

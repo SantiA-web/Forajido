@@ -33,13 +33,16 @@ function azar(a, b) {
  * `D`: CAMPO.dinamita. `PROF`: el achatado del suelo. `audio`. `normalEnElCamino(x0, y0, x1, y1)`: en qué parte del
  * camino por el suelo (0 a 1) choca con una cobertura normal, o null. `explotar(x, y)`: la escena reparte el daño.
  */
-export function crearDinamitaCampo({ D, PROF, audio, normalEnElCamino, explotar }) {
+// (🧱 `paredEnElCamino(x0, y0, x1, y1)`: lo mismo con las paredes del pueblo —a pie o a caballo: la pared es alta—.)
+export function crearDinamitaCampo({ D, PROF, audio, normalEnElCamino, explotar, paredEnElCamino = () => null }) {
   /** La de la mano: { mecha } (segundos que le quedan), o null. */
   let mano = null;
   /** Las que vuelan: { x0, y0, x1, y1, t, dura, alto, mecha }. */
   let vuelan = [];
   /** Las del suelo, chispeando: { x, y, mecha }. */
   let suelo = [];
+  /** 🛢️ Lo que va a estallar sin cartucho a la vista (el barril de pólvora del pueblo): { x, y, mecha }. */
+  let pendientes = [];
   /** Lo que queda de cada explosión: { x, y, t, semilla }. */
   let humos = [];
   let cuenta = 0;
@@ -49,21 +52,23 @@ export function crearDinamitaCampo({ D, PROF, audio, normalEnElCamino, explotar 
     const dx = meta.x - desde.x, dy = meta.y - desde.y, d = Math.hypot(dx, dy / PROF) || 1;
     const k = Math.min(1, D.alcance / d);
     let x = desde.x + dx * k, y = desde.y + dy * k, choca = false;
-    if (aPie) {
-      const t = normalEnElCamino(desde.x, desde.y, x, y);
-      if (t !== null) {
-        // (Rebota al pie: unas unidades antes de donde tocó.)
-        const largo = Math.hypot(x - desde.x, (y - desde.y) / PROF) || 1, atras = Math.max(0, t - D.rebote / largo);
-        x = desde.x + (x - desde.x) * atras; y = desde.y + (y - desde.y) * atras; choca = true;
-      }
+    // 🧱 (2026-12-03) La pared del pueblo, también a caballo: rebota más lejos (`rebotePared`). Por la puerta abierta o
+    // la ventana entra *(Santi: "rebota en las paredes y entra por la puerta o la ventana")*.
+    const tp = paredEnElCamino(desde.x, desde.y, x, y), tn = aPie ? normalEnElCamino(desde.x, desde.y, x, y) : null;
+    const t = tp !== null && (tn === null || tp <= tn) ? tp : tn;
+    if (t !== null) {
+      // (Rebota al pie: unas unidades antes de donde tocó.)
+      const rebote = t === tp ? D.rebotePared ?? D.rebote : D.rebote;
+      const largo = Math.hypot(x - desde.x, (y - desde.y) / PROF) || 1, atras = Math.max(0, t - rebote / largo);
+      x = desde.x + (x - desde.x) * atras; y = desde.y + (y - desde.y) * atras; choca = true;
     }
     return { x, y, choca };
   }
 
-  /** [Q]: la enciende. */
-  function encender() {
+  /** [Q]: la enciende. `aLaVista`: si James estaba de pie al prenderla —ver world/huida.js, `reacciona`—. */
+  function encender(aLaVista = true) {
     if (mano) return false;
-    mano = { mecha: D.mecha };
+    mano = { mecha: D.mecha, aLaVista };
     audio.play('fuse');
     return true;
   }
@@ -72,7 +77,7 @@ export function crearDinamitaCampo({ D, PROF, audio, normalEnElCamino, explotar 
   function tirar(desde, meta, aPie) {
     if (!mano) return false;
     const f = destino(desde, meta, aPie), d = Math.hypot(f.x - desde.x, (f.y - desde.y) / PROF);
-    vuelan.push({ x0: desde.x, y0: desde.y, x1: f.x, y1: f.y, t: 0, dura: Math.max(0.15, d / D.velocidad), alto: D.arco.minimo + d * D.arco.alto + (aPie ? 0 : D.arco.montado), mecha: mano.mecha, desdeAlto: aPie ? D.mano : D.manoMontado });
+    vuelan.push({ x0: desde.x, y0: desde.y, x1: f.x, y1: f.y, t: 0, dura: Math.max(0.15, d / D.velocidad), alto: D.arco.minimo + d * D.arco.alto + (aPie ? 0 : D.arco.montado), mecha: mano.mecha, desdeAlto: aPie ? D.mano : D.manoMontado, aLaVista: mano.aLaVista });
     mano = null;
     audio.play('swing');
     return true;
@@ -82,17 +87,18 @@ export function crearDinamitaCampo({ D, PROF, audio, normalEnElCamino, explotar 
    * 🏴 La que tira otro (un salteador, 2026-11-29): desde sus pies hacia `meta`, a pie, con `mecha` segundos que le
    * quedan (la encendió antes). Vuela y cae igual que la tuya.
    */
-  function tirarDe(desde, meta, mecha) {
+  // (🧨 `de`: quién la tiró —'ley', 'bandido'—; la explosión no te la cobran a ti.)
+  function tirarDe(desde, meta, mecha, de = 'otro') {
     const f = destino(desde, meta, true), d = Math.hypot(f.x - desde.x, (f.y - desde.y) / PROF);
-    vuelan.push({ x0: desde.x, y0: desde.y, x1: f.x, y1: f.y, t: 0, dura: Math.max(0.15, d / D.velocidad), alto: D.arco.minimo + d * D.arco.alto, mecha, desdeAlto: D.mano });
+    vuelan.push({ x0: desde.x, y0: desde.y, x1: f.x, y1: f.y, t: 0, dura: Math.max(0.15, d / D.velocidad), alto: D.arco.minimo + d * D.arco.alto, mecha, desdeAlto: D.mano, de });
     audio.play('swing');
     return true;
   }
 
-  function estallar(x, y) {
+  function estallar(x, y, de = null) {
     humos.push({ x, y, t: 0, semilla: ++cuenta });
     audio.play('explosion');
-    explotar(x, y);
+    explotar(x, y, de);
   }
 
   /** Cada cuadro. `yo`: James (para la que tiene en la mano). */
@@ -100,12 +106,14 @@ export function crearDinamitaCampo({ D, PROF, audio, normalEnElCamino, explotar 
     if (mano) { mano.mecha -= dt; if (mano.mecha <= 0) { mano = null; estallar(yo.x, yo.y + 7); } }
     for (const v of vuelan) {
       v.t += dt; v.mecha -= dt;
-      if (v.mecha <= 0) { v.fin = true; const u = Math.min(1, v.t / v.dura); estallar(v.x0 + (v.x1 - v.x0) * u, v.y0 + (v.y1 - v.y0) * u); continue; }
-      if (v.t >= v.dura) { v.fin = true; suelo.push({ x: v.x1, y: v.y1, mecha: v.mecha }); }
+      if (v.mecha <= 0) { v.fin = true; const u = Math.min(1, v.t / v.dura); estallar(v.x0 + (v.x1 - v.x0) * u, v.y0 + (v.y1 - v.y0) * u, v.de); continue; }
+      if (v.t >= v.dura) { v.fin = true; suelo.push({ x: v.x1, y: v.y1, mecha: v.mecha, de: v.de, x0: v.x0, y0: v.y0, aLaVista: v.aLaVista }); }
     }
     vuelan = vuelan.filter((v) => !v.fin);
-    for (const s of suelo) { s.mecha -= dt; if (s.mecha <= 0) { s.fin = true; estallar(s.x, s.y); } }
+    for (const s of suelo) { s.mecha -= dt; if (s.mecha <= 0) { s.fin = true; estallar(s.x, s.y, s.de); } }
     suelo = suelo.filter((s) => !s.fin);
+    for (const s of pendientes) { s.mecha -= dt; if (s.mecha <= 0) { s.fin = true; estallar(s.x, s.y, s.de); } }
+    pendientes = pendientes.filter((s) => !s.fin);
     for (const h of humos) h.t += dt;
     humos = humos.filter((h) => tiempoDeHumo(h) < D.humo.dura);
   }
@@ -429,9 +437,11 @@ export function crearDinamitaCampo({ D, PROF, audio, normalEnElCamino, explotar 
 
   return {
     encender, tirar, tirarDe, actualizar, cosas, dibujarArco, dibujarEnMano, destino,
+    /** 🛢️ Que estalle en (x, y) dentro de `demora` segundos, con su humo y su ruido (el barril de pólvora). */
+    estallarEn(x, y, demora, de = null) { pendientes.push({ x, y, mecha: demora, de }); },
     get encendida() { return !!mano; }, get mecha() { return mano ? mano.mecha : 0; },
     /** Lo que está por explotar (para que se alejen los que la ven). */
-    get enElSuelo() { return suelo; }, get vuelan() { return vuelan; }, get humos() { return humos; },
-    reiniciar() { mano = null; vuelan = []; suelo = []; humos = []; },
+    get enElSuelo() { return suelo; }, get pendientes() { return pendientes; }, get vuelan() { return vuelan; }, get humos() { return humos; },
+    reiniciar() { mano = null; vuelan = []; suelo = []; humos = []; pendientes = []; },
   };
 }
